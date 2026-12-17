@@ -71,10 +71,12 @@ export function NavDrawer() {
                 <Link key={l.label} to={l.href} onClick={close} className={rowCls} data-cy={CY[l.label]}>{body}</Link>
               )
             })}
-            <button type="button" onClick={() => open("branch")} className={rowCls} data-cy="nav-branches">
-              <MapPin className="size-5 text-primary" />
-              Branches
-            </button>
+            {profile.showBranches ? (
+              <button type="button" onClick={() => open("branch")} className={rowCls} data-cy="nav-branches">
+                <MapPin className="size-5 text-primary" />
+                Branches
+              </button>
+            ) : null}
             <InstallApp>
               {(install) => (
                 <button type="button" onClick={install} className={rowCls} data-cy="nav-install">

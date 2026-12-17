@@ -36,7 +36,7 @@ export default function AboutPage() {
       <section className="grain relative isolate -mt-0 ml-[calc(50%-50vw)] w-screen overflow-hidden bg-ink text-ink-foreground">
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
           <div className="animate-aurora absolute -left-[10%] -top-[40%] aspect-square w-[50%] rounded-full bg-primary/55 blur-[90px]" />
-          <div className="animate-aurora absolute -right-[10%] -bottom-[50%] aspect-square w-[45%] rounded-full bg-gold/25 blur-[100px] [animation-delay:-8s]" />
+          <div className="animate-aurora absolute -right-[10%] -bottom-[50%] aspect-square w-[45%] rounded-full bg-mint/25 blur-[100px] [animation-delay:-8s]" />
           <div className="ink-grid absolute inset-0" />
           <Leaf className="animate-float absolute -right-4 top-6 hidden size-56 rotate-12 text-white/[0.07] md:block" strokeWidth={1} />
         </div>
@@ -45,7 +45,7 @@ export default function AboutPage() {
             <Link to={`/${slug}`} className="hover:text-ink-foreground">Home</Link> <span aria-hidden>/</span> <span className="text-ink-foreground/90">About us</span>
           </nav>
           <h1 className="mt-5 font-display text-[clamp(2.4rem,7vw,4.5rem)] font-semibold leading-[1.05] tracking-tight text-balance">
-            Fresh from the farm, <span className="animate-gradient-pan bg-gradient-to-r from-accent via-gold to-accent bg-clip-text text-transparent">straight to you.</span>
+            Fresh from the farm, <span className="animate-gradient-pan bg-gradient-to-r from-accent via-mint to-accent bg-clip-text text-transparent">straight to you.</span>
           </h1>
         </div>
       </section>

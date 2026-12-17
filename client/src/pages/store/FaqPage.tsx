@@ -16,7 +16,7 @@ const QUICK = ["delivery", "invoice", "card", "frozen", "next day", "refund"]
 function highlight(text: string, term: string): ReactNode {
   if (!term) return text
   const esc = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-  return text.split(new RegExp(`(${esc})`, "gi")).map((part, i) => (i % 2 ? <mark key={i} className="rounded bg-gold/40 px-0.5 text-inherit">{part}</mark> : <Fragment key={i}>{part}</Fragment>))
+  return text.split(new RegExp(`(${esc})`, "gi")).map((part, i) => (i % 2 ? <mark key={i} className="rounded bg-accent/30 px-0.5 text-inherit">{part}</mark> : <Fragment key={i}>{part}</Fragment>))
 }
 
 export default function FaqPage() {
@@ -86,9 +86,9 @@ export default function FaqPage() {
           <div className="ink-grid absolute inset-0" />
         </div>
         <div className="mx-auto max-w-3xl px-4 pb-16 pt-14 text-center sm:pb-20 sm:pt-20">
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-gold">Help centre</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-mint">Help centre</p>
           <h1 className="mt-4 font-display text-[clamp(2.25rem,6vw,3.75rem)] font-semibold leading-[1.05] tracking-tight">
-            Questions? <span className="animate-gradient-pan bg-gradient-to-r from-accent via-gold to-accent bg-clip-text text-transparent">Answered.</span>
+            Questions? <span className="animate-gradient-pan bg-gradient-to-r from-accent via-mint to-accent bg-clip-text text-transparent">Answered.</span>
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-ink-foreground/70">Everything about ordering from {profile.name} — freshness, payments, delivery and more.</p>
 
@@ -100,7 +100,7 @@ export default function FaqPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder={`Search ${total} answers…`}
               aria-label="Search questions"
-              className="h-14 w-full rounded-full border border-white/15 bg-white/10 pl-14 pr-12 text-base text-ink-foreground shadow-2xl backdrop-blur-md placeholder:text-ink-foreground/45 focus-visible:border-gold/60 focus-visible:ring-gold/40 focus-visible:ring-offset-0"
+              className="h-14 w-full rounded-full border border-white/15 bg-white/10 pl-14 pr-12 text-base text-ink-foreground shadow-2xl backdrop-blur-md placeholder:text-ink-foreground/45 focus-visible:border-mint/60 focus-visible:ring-mint/40 focus-visible:ring-offset-0"
               data-cy="faq-search"
             />
             {query ? (
@@ -111,7 +111,7 @@ export default function FaqPage() {
           </div>
           <div className="mt-5 flex flex-wrap justify-center gap-2" aria-label="Popular searches">
             {QUICK.map((q) => (
-              <button key={q} type="button" onClick={() => setQuery(q)} className={cn("rounded-full border px-3.5 py-1.5 text-sm transition", query === q ? "border-gold bg-gold text-ink" : "border-white/15 bg-white/5 text-ink-foreground/80 hover:border-white/40 hover:text-ink-foreground")}>
+              <button key={q} type="button" onClick={() => setQuery(q)} className={cn("rounded-full border px-3.5 py-1.5 text-sm transition", query === q ? "border-mint bg-mint text-ink" : "border-white/15 bg-white/5 text-ink-foreground/80 hover:border-white/40 hover:text-ink-foreground")}>
                 {q}
               </button>
             ))}

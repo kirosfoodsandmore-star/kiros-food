@@ -22,6 +22,7 @@ const PROFILE_FIELDS: Array<keyof Organization> = [
   "notifyStaffNewOrders",
   "notifyCustomersByEmail",
   "defaultBranchId",
+  "showBranches",
   "isSuspended",
   "createdAt",
 ];
@@ -65,6 +66,7 @@ export class OrganizationRepository {
       currencyDecimals: org.currencyDecimals,
       timezone: org.timezone,
       defaultBranchId: org.defaultBranchId,
+      showBranches: org.showBranches,
       isSuspended: org.isSuspended,
     };
   }

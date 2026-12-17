@@ -4,6 +4,8 @@ import type { DeliveryAddress, Fulfilment, OrderStatus, OrderSummary, PaymentMet
 export interface RestaurantProfile {
   /** Branch shown to first-time storefront visitors; null = automatic (the first open branch). */
   defaultBranchId: string | null
+  /** Show branches to storefront customers; off = everyone is served from the default branch. */
+  showBranches: boolean
   id: string
   name: string
   slug: string

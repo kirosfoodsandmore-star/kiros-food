@@ -1,5 +1,5 @@
-// "Get in touch" block shared by the FAQ and About pages. It reads the company's phone, WhatsApp and emails
-// itself (Settings + lib/storefrontExtras), so every page shows the same details.
+// "Get in touch" block shared by the FAQ and About pages. It reads the company's phone, WhatsApp and sales email
+// itself (Settings + lib/storefrontExtras), so every page shows the same details. Settings' main email is not shown.
 import { ArrowRight, Mail, MessageCircle, Phone, Send, ShoppingBag } from "lucide-react"
 import { Link } from "react-router-dom"
 import { Button } from "@/components/ui/button"
@@ -13,7 +13,7 @@ export function ContactCard({ title = "Still have a question?", intro = "We're h
   const { slug, profile } = useStore()
   const { open } = useStoreSession()
   const [ref] = useReveal<HTMLElement>()
-  const { phone, email } = profile
+  const { phone } = profile
   const whatsapp = profile.socialLinks?.whatsapp ?? null
   const salesEmail = storefrontExtras(slug).salesEmail ?? null
   const options = [
@@ -21,7 +21,6 @@ export function ContactCard({ title = "Still have a question?", intro = "We're h
     { key: "chat", icon: MessageCircle, label: "Chat on your order", detail: "Fastest for anything about an order", to: `/${slug}/orders` },
     ...(phone ? [{ key: "phone", icon: Phone, label: "Call us", detail: formatPhone(phone), href: `tel:${phone}` }] : []),
     ...(whatsapp ? [{ key: "wa", icon: MessageCircle, label: "WhatsApp", detail: formatPhone(whatsapp), href: `https://wa.me/${whatsapp.replace(/\D/g, "")}` }] : []),
-    ...(email ? [{ key: "email", icon: Mail, label: "Email", detail: email, href: `mailto:${email}` }] : []),
     ...(salesEmail ? [{ key: "sales", icon: Mail, label: "Sales enquiries", detail: salesEmail, href: `mailto:${salesEmail}` }] : []),
   ]
   return (
@@ -36,7 +35,7 @@ export function ContactCard({ title = "Still have a question?", intro = "We're h
         {options.map((o) => {
           const body = (
             <>
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 text-gold"><o.icon className="size-5" /></span>
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 text-mint"><o.icon className="size-5" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">{o.label}</span>
                 <span className="block truncate text-sm text-ink-foreground/60">{o.detail}</span>
@@ -49,8 +48,8 @@ export function ContactCard({ title = "Still have a question?", intro = "We're h
         })}
       </ul>
       <div className="mt-7 flex flex-wrap gap-3">
-        <Button variant="accent" className="btn-shine rounded-full" asChild><Link to={`/${slug}/menu`}><ShoppingBag /> Start an order</Link></Button>
-        <Button variant="outline" className="rounded-full border-white/20 bg-white/5 text-ink-foreground hover:bg-white/15" onClick={() => open("branch")}>Find a branch</Button>
+        <Button variant="accent" className="btn-shine rounded-full" asChild><Link to={`/${slug}/menu`}><ShoppingBag /> Place an order</Link></Button>
+        {profile.showBranches ? <Button variant="outline" className="rounded-full border-white/20 bg-white/5 text-ink-foreground hover:bg-white/15" onClick={() => open("branch")}>Find a branch</Button> : null}
       </div>
     </section>
   )

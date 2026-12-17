@@ -19,7 +19,7 @@ import { useStoreSession } from "@/stores/storeSession"
 import { ItemGallery } from "@/components/store/ItemGallery"
 
 export default function ItemPage() {
-  const { slug, fmt } = useStore()
+  const { slug, fmt, profile } = useStore()
   const { itemId } = useParams()
   const [params] = useSearchParams()
   const editingLineId = params.get("line")
@@ -74,7 +74,11 @@ export default function ItemPage() {
   const submit = () => {
     if (!item) return
     if (!ok) return setShowErrors(true)
-    if (!branchId) return open("branch")
+    if (!branchId) {
+      // With branches hidden there is no picker to open: the shop is still choosing its default branch.
+      if (profile.showBranches) return open("branch")
+      return void toast.message("Still loading the menu. Try again in a moment.")
+    }
     const selectedOptionIds = Object.values(selected).flat()
     const done = () => {
       toast.success(editingLine ? "Bag updated" : `${item.name} added to your bag`)

@@ -52,19 +52,24 @@ function StoreShell() {
   const { data: branches } = useStoreBranches(slug)
   // A reply from the branch pops up wherever the signed-in customer is on the site.
   useReplyToast()
+  const showBranches = profile.showBranches
   // A first visit shows a branch straight away instead of an empty page behind a picker: the one the admin chose in
   // Settings, or an open one (see lib/defaultBranch). The same applies if the saved branch no longer exists. Visitors can
   // still switch from the branch button in the header. Wait until the session belongs to this restaurant: on a
   // first visit StoreProvider's setSlug runs after this effect and resets the session.
+  // With branches hidden (Settings → "Show branches to customers" off) nobody can switch, so everyone is moved onto the
+  // admin's chosen branch (unless it is paused) even if they had picked another one earlier, and there is no toast.
   useEffect(() => {
     if (sessionSlug !== slug || !branches) return
-    if (branchId && branches.some((b) => b.id === branchId)) return
-    const pick = pickDefaultBranch(branches, profile.defaultBranchId)
+    const saved = branchId ? branches.find((b) => b.id === branchId) : undefined
+    const forced = showBranches ? undefined : branches.find((b) => b.id === profile.defaultBranchId && !b.isPaused)
+    if (saved && (!forced || forced.id === saved.id)) return
+    const pick = forced ?? pickDefaultBranch(branches, profile.defaultBranchId)
     if (!pick) return
-    if (branchId) clearCart() // the saved bag belonged to a branch that is gone
+    if (branchId) clearCart() // the saved bag belonged to a branch that is gone, or to one customers can no longer pick
     setBranch(pick.id, pick.menus[0]?.id ?? null)
-    toast(`Showing ${pick.name}`, { description: "Tap the branch name at the top to order from a different branch.", action: { label: "Change", onClick: () => open("branch") } })
-  }, [branchId, branches, clearCart, open, profile.defaultBranchId, sessionSlug, setBranch, slug])
+    if (showBranches) toast(`Showing ${pick.name}`, { description: "Tap the branch name at the top to order from a different branch.", action: { label: "Change", onClick: () => open("branch") } })
+  }, [branchId, branches, clearCart, open, profile.defaultBranchId, sessionSlug, setBranch, showBranches, slug])
   return (
     <div className="flex min-h-dvh flex-col overflow-x-clip">
       <a
@@ -87,7 +92,7 @@ function StoreShell() {
       </main>
       <StoreFooter />
       <NavDrawer />
-      <BranchPicker />
+      {showBranches ? <BranchPicker /> : null}
       <MenuSwitcher />
       <SearchDialog />
       <CartDrawer />

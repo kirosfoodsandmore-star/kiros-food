@@ -1,5 +1,5 @@
-// npm run seed — the KIROS FarmShop restaurant: the FarmShop menu (build-your-own salad with 5 option groups,
-// signature salads, shawarma, smoothies, parfait, juices), 7 branches, promo code, bank account. Idempotent by slug.
+// npm run seed — the KIROS FarmShop restaurant: the Kiros menu from the Dec 2026 price list (salad bar, signature
+// salads, wraps, smoothies, parfait, juices, shots, granola), 7 branches, promo code, bank account. Idempotent by slug.
 // To add the FarmShop menu to a database seeded before this, run `npm run seed:farmshop` instead.
 //
 //   Owner login: owner@kiros.test / Password123   (storefront slug: kiros)

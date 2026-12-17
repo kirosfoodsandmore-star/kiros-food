@@ -103,7 +103,7 @@ export default function ContactPage() {
             <Link to={`/${slug}`} className="hover:text-ink-foreground">Home</Link> <span aria-hidden>/</span> <span className="text-ink-foreground/90">Contact us</span>
           </nav>
           <h1 className="mt-3 font-display text-[clamp(1.9rem,5vw,3rem)] font-semibold leading-[1.05] tracking-tight">
-            Get in <span className="animate-gradient-pan bg-gradient-to-r from-accent via-gold to-accent bg-clip-text text-transparent">touch</span>
+            Get in <span className="animate-gradient-pan bg-gradient-to-r from-accent via-mint to-accent bg-clip-text text-transparent">touch</span>
           </h1>
           <p className="mt-2 max-w-xl text-base text-ink-foreground/70 sm:text-lg">Get in touch today for your fresh and organic farm produce.</p>
         </div>
@@ -125,11 +125,10 @@ export default function ContactPage() {
               </li>
             ) : null}
             {extras.hours?.length ? <li className="reveal" style={stagger(3)}><Detail icon={Clock} label="Store open">{extras.hours.map((h) => <span key={h} className="block">{h}</span>)}</Detail></li> : null}
-            {profile.email || extras.salesEmail ? (
+            {extras.salesEmail ? (
               <li className="reveal sm:col-span-2" style={stagger(4)}>
                 <Detail icon={Mail} label="Email">
-                  {profile.email ? <a href={`mailto:${profile.email}`} className="block hover:text-primary">{profile.email}</a> : null}
-                  {extras.salesEmail ? <a href={`mailto:${extras.salesEmail}`} className="block hover:text-primary">{extras.salesEmail} <span className="text-xs font-normal text-muted-foreground">Sales</span></a> : null}
+                  <a href={`mailto:${extras.salesEmail}`} className="block hover:text-primary">{extras.salesEmail} <span className="text-xs font-normal text-muted-foreground">Sales</span></a>
                 </Detail>
               </li>
             ) : null}

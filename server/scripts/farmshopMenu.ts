@@ -1,10 +1,10 @@
-// The KIROS FarmShop menu, from "KIROS FarmShop — Menu Ordering User Stories.md" (menu notes taken at the shop on
-// 14 Nov 2026, updated 21 Nov 2026 with madam's answers, fruit salads, overnight oat and chia pudding, and 26 Nov
-// 2026 with the shots and detox juices). Used by `npm run seed` (fresh database) and `npm run seed:farmshop` (adds it to an existing one).
+// The KIROS Foods menu, from the owner's "Kiros Foods Selling Price List" (Dec 2026). Its section headings are the
+// categories; the salad bar's sub-sections (base, fillers, cravings, proteins, dressings) are the build-your-own
+// option groups, each priced per portion. Used by `npm run seed` (fresh database) and `npm run seed:farmshop`
+// (adds it to an existing one). The live menu was brought in line with the same list by scripts/apply-price-list.ts.
 //
-// PRICES ARE PLACEHOLDERS. The notes record no prices; every price here must be confirmed and set in
-// Admin → Menus / Option groups before go-live. Items the notes leave incomplete (a missing name, dressing,
-// recipe or rule) are created hidden, so nothing half-guessed reaches customers: switch them on once confirmed.
+// Items the price list marks "TBC" (price to be confirmed) are created hidden with a ₦0 placeholder, so nothing
+// unpriced reaches customers: set the price in Admin → Menus and switch them on once confirmed.
 import { MenuRepository } from "../modules/menu/repositories/menu.repository";
 
 const K = (naira: number) => naira * 100;
@@ -17,64 +17,59 @@ export interface GroupSpec {
   options: Array<[string, number]>;
 }
 
-const CRAVINGS = ["Quinoa", "Rocket", "Green olives", "Black olives", "Red grapes", "Pomegranate", "Mozzarella cheese", "Parmesan cheese", "Macaroni", "Avocado", "Cherry tomatoes", "Radish"];
+const CRAVINGS: Array<[string, number]> = [
+  ["Quinoa", K(3860)], ["Green olives", K(1600)], ["Black olives", K(1690)], ["Red grapes", K(820)], ["Pomegranate", K(1300)],
+  ["Parmesan cheese", K(4620)], ["Macaroni", K(550)], ["Avocado", K(860)], ["Rocket", K(900)],
+];
 
-/** The two build-your-own salads share Base, Fillings and Dressing. The plain salad takes 2 cravings; the protein salad takes 4 cravings and one protein ("SALAD + Protein – 4 cravings" in the notes). */
-export const PROTEIN_SALAD_CRAVINGS = "Cravings (protein salad)";
-export const PROTEIN_GROUP = "Protein";
+const DRESSINGS: Array<[string, number]> = [
+  ["Lime vinaigrette", K(3800)], ["Cilantro vinaigrette", K(3500)], ["Garlic cider vinaigrette", K(4200)],
+  ["Balsamic vinaigrette", K(5900)], ["House dressing", K(3400)], ["KIROS special dressing", K(3400)],
+];
 
-// Build-your-own salad: Base → Fillings → Cravings → Dressing → Protein (the order the customer sees them).
-export const SALAD_GROUPS: GroupSpec[] = [
-  { name: "Base", minSelect: 1, maxSelect: 1, helpText: null, options: [["White cabbage", 0], ["Lettuce", 0], ["Kale", 0]] },
+/** The two build-your-own salads share Base, Fillings and Dressing. The plain salad takes 2 cravings; the protein salad takes 4 cravings and one protein. */
+const PROTEIN_SALAD_CRAVINGS = "Cravings (protein salad)";
+const PROTEIN_GROUP = "Protein";
+const EXTRA_DRESSING = "Extra Dressing";
+
+// Build-your-own salad: Base → Fillings → Cravings → Dressing → Protein (the order the customer sees them). Every pick is charged per portion.
+const SALAD_GROUPS: GroupSpec[] = [
+  { name: "Base", minSelect: 1, maxSelect: 1, helpText: null, options: [["White cabbage", K(670)], ["Lettuce", K(860)], ["Kale", K(860)]] },
   {
     name: "Fillings",
     minSelect: 1,
     maxSelect: 10,
     helpText: null,
     options: [
-      "Purple cabbage", "Cucumber", "Carrot", "Beetroot", "Chickpeas", "Pickled onions", "Bell peppers", "Tomatoes", "Broccoli", "Cauliflower", "Apple",
-      "Coconut shavings", "Kidney beans", "Cashew nuts", "Pumpkin seeds", "Sesame seeds", "Almond nuts", "Hazelnuts", "Chia seeds", "Egg", "Green lentils", "Croutons",
-    ].map((n) => [n, 0] as [string, number]),
+      ["Purple cabbage", K(710)], ["Cucumber", K(350)], ["Carrot", K(500)], ["Beetroot", K(500)], ["Chickpeas", K(2750)],
+      ["Pickled onions", K(680)], ["Bell peppers", K(480)], ["Tomatoes", K(350)], ["Cauliflower", K(620)], ["Apple", K(610)],
+      ["Coconut shavings", K(780)], ["Kidney beans", K(1230)], ["Sesame seeds", K(260)], ["Almond nuts", K(550)], ["Hazelnuts", K(2100)],
+      ["Cashew nuts", K(1300)], ["Egg", K(550)], ["Green lentils", K(2200)],
+    ],
   },
-  {
-    name: "Cravings",
-    minSelect: 2,
-    maxSelect: 2,
-    helpText: null,
-    options: CRAVINGS.map((n) => [n, 0] as [string, number]),
-  },
-  // Same twelve cravings as above, but the protein salad takes four. A group owns its options, so this is a second copy.
-  {
-    name: PROTEIN_SALAD_CRAVINGS,
-    minSelect: 4,
-    maxSelect: 4,
-    helpText: "Pick four cravings with your protein.",
-    options: CRAVINGS.map((n) => [n, 0] as [string, number]),
-  },
-  {
-    name: "Dressing",
-    minSelect: 1,
-    maxSelect: 1,
-    helpText: null,
-    options: ["Lime vinaigrette", "Cilantro vinaigrette", "Garlic cider vinaigrette", "Balsamic vinaigrette", "House dressing", "KIROS special dressing"].map((n) => [n, 0] as [string, number]),
-  },
-  {
-    name: PROTEIN_GROUP,
-    minSelect: 1,
-    maxSelect: 1,
-    helpText: "Choose one protein. Each one is an extra charge.",
-    options: [["Shrimp", K(2500)], ["Chicken", K(2000)], ["Beef", K(2000)], ["Turkey", K(2500)], ["Gizzard", K(1500)], ["Fish", K(2000)], ["Bacon", K(2000)]],
-  },
+  { name: "Cravings", minSelect: 2, maxSelect: 2, helpText: null, options: CRAVINGS },
+  // Same cravings as above, but the protein salad takes four. A group owns its options, so this is a second copy.
+  { name: PROTEIN_SALAD_CRAVINGS, minSelect: 4, maxSelect: 4, helpText: "Pick four cravings with your protein.", options: CRAVINGS },
+  { name: "Dressing", minSelect: 1, maxSelect: 1, helpText: null, options: DRESSINGS },
+  { name: PROTEIN_GROUP, minSelect: 1, maxSelect: 1, helpText: "Choose one protein.", options: [["Chicken", K(2500)], ["Gizzard", K(2500)], ["Shrimp", K(5500)]] },
+  // A second cup of dressing, on build-your-own and signature salads alike.
+  { name: EXTRA_DRESSING, minSelect: 0, maxSelect: 1, helpText: null, options: DRESSINGS },
 ];
 
-export const PARFAIT_SIZE: GroupSpec = { name: "Parfait size", minSelect: 1, maxSelect: 1, helpText: null, options: [["Medium (350ml)", 0], ["Big (500ml)", K(1500)]] };
+const SIZE_GROUPS: GroupSpec[] = [
+  { name: "Parfait size", minSelect: 1, maxSelect: 1, helpText: null, options: [["Medium (350 ml)", 0], ["Big (500 ml)", K(3000)]] },
+  { name: "Chia Size", minSelect: 1, maxSelect: 1, helpText: null, options: [["Medium (350 ml)", 0], ["Big (500 ml)", K(3000)]] },
+  { name: "Granola size", minSelect: 1, maxSelect: 1, helpText: null, options: [["1 kg", 0], ["2 kg", K(10000)]] },
+  // Prices to be confirmed: the item carrying it is hidden until they are.
+  { name: "Grilled Proteins", minSelect: 1, maxSelect: 1, helpText: null, options: [["Chicken", 0], ["Fish", 0]] },
+];
 
 export interface ItemSpec {
   name: string;
   price: number;
   description: string;
   featured?: boolean;
-  /** False keeps it off the storefront until the open question about it is answered. */
+  /** False keeps it off the storefront until its price is confirmed. */
   active?: boolean;
   groups?: string[];
 }
@@ -87,141 +82,124 @@ export interface CategorySpec {
   items: ItemSpec[];
 }
 
-/** Salads and shawarma pair with a drink, not with each other. */
-const DRINKS = ["Smoothies", "Juice blends", "Fresh juices"];
+/** Salads and wraps pair with a drink, not with each other. */
+const DRINKS = ["Smoothies", "Juices"];
+
+const TBC = { price: 0, active: false } as const;
 
 export const CATEGORIES: CategorySpec[] = [
   {
-    name: "Build your own salad",
-    description: "Pick a base, up to 10 fillings, 2 cravings and a dressing. Want protein? Go for the protein salad: 4 cravings and your choice of protein.",
+    name: "Salad bar — build your own",
+    description: "Pick a base, up to 10 fillings, 2 cravings and a dressing, each priced per portion. Want protein? Go for the protein salad: 4 cravings and your choice of protein.",
     goesWith: DRINKS,
     items: [
       {
         name: "Build Your Salad",
-        price: K(5000),
-        description: "Your salad, your way: one base, up to 10 fillings, 2 cravings and your choice of dressing.",
+        price: 0,
+        description: "Your salad, your way: one base, up to 10 fillings, 2 cravings and your choice of dressing. You pay for each portion you pick.",
         featured: true,
-        groups: ["Base", "Fillings", "Cravings", "Dressing"],
+        groups: ["Base", "Fillings", "Cravings", "Dressing", EXTRA_DRESSING],
       },
       {
         name: "Build Your Protein Salad",
-        price: K(5000),
-        description: "Your salad with protein: one base, up to 10 fillings, 4 cravings, your choice of dressing and one protein (shrimp, chicken, beef, turkey, gizzard, fish or bacon).",
-        groups: ["Base", "Fillings", PROTEIN_SALAD_CRAVINGS, "Dressing", PROTEIN_GROUP],
+        price: 0,
+        description: "Your salad with protein: one base, up to 10 fillings, 4 cravings, your choice of dressing and one protein (chicken, gizzard or shrimp). You pay for each portion you pick.",
+        groups: ["Base", "Fillings", PROTEIN_SALAD_CRAVINGS, "Dressing", PROTEIN_GROUP, EXTRA_DRESSING],
       },
     ],
   },
   {
-    name: "Signature salads",
+    name: "Grilled proteins",
+    description: null,
+    items: [{ name: "Grilled Protein", ...TBC, description: "Grilled chicken or fish.", groups: ["Grilled Proteins"] }],
+  },
+  {
+    name: "Kiros signature salads",
     description: "Our favourite combinations, ready to order.",
     goesWith: DRINKS,
     items: [
-      { name: "Garden salad", price: K(6500), description: "Dressed with lime vinaigrette.", featured: true },
-      { name: "Purple rain salad", price: K(6500), description: "Dressed with cilantro vinaigrette." },
-      { name: "Kale crunch", price: K(6500), description: "Dressed with garlic cider vinaigrette." },
-      { name: "Chunky greek salad", price: K(6500), description: "Dressed with balsamic vinaigrette." },
-      { name: "Chicken salad", price: K(8000), description: "With chicken, dressed with house dressing.", featured: true },
-      { name: "Avocado chicken salad", price: K(8500), description: "With chicken and avocado, dressed with KIROS special dressing." },
+      { name: "Garden salad", price: K(14500), description: "Dressed with lime vinaigrette.", featured: true, groups: [EXTRA_DRESSING] },
+      { name: "Purple rain salad", price: K(11200), description: "Dressed with cilantro vinaigrette.", groups: [EXTRA_DRESSING] },
+      { name: "Kale crunch", price: K(11900), description: "Dressed with garlic cider vinaigrette.", groups: [EXTRA_DRESSING] },
+      { name: "Chunky greek salad", price: K(21300), description: "Dressed with balsamic vinaigrette.", groups: [EXTRA_DRESSING] },
+      { name: "Chicken salad", price: K(11000), description: "With chicken, dressed with house dressing.", featured: true, groups: [EXTRA_DRESSING] },
+      { name: "Avocado chicken salad", price: K(12500), description: "With chicken and avocado, dressed with KIROS special dressing.", groups: [EXTRA_DRESSING] },
     ],
   },
   {
-    name: "Fruit salads & splash",
-    description: null,
-    items: [
-      { name: "Basic fruit salad", price: K(4500), description: "Pawpaw, pineapple, apple, cucumber, strawberry, kiwi, banana and grape." },
-      { name: "Exotic fruit salad", price: K(5500), description: "Blueberry, dragon fruit, kiwi, clementine, apple, grape, banana, cucumber, pomegranate and sweet melon.", featured: true },
-      { name: "Fruit splash", price: K(3500), description: "Fresh fruit slush." },
-    ],
-  },
-  {
-    name: "Shawarma, wraps & sandwiches",
+    name: "Wraps & sandwiches",
     description: null,
     goesWith: DRINKS,
     items: [
-      { name: "Beef shawarma", price: K(5000), description: "Beef shawarma." },
-      { name: "Chicken shawarma", price: K(4500), description: "Chicken shawarma.", featured: true },
-      { name: "Mixed grill shawarma", price: K(5500), description: "Beef and chicken shawarma." },
-      { name: "Chicken wrap", price: K(4500), description: "Chicken protein wrap." },
-      { name: "Beef wrap", price: K(5000), description: "Beef protein wrap." },
-      { name: "Fish wrap", price: K(5000), description: "Fish protein wrap." },
-      { name: "Chicken sandwich", price: K(4000), description: "Chicken, cucumber, lettuce, tomatoes, onions and egg." },
-      { name: "Exclusive sandwich", price: K(5000), description: "Chicken, salami, cheese, lettuce, tomatoes, onion and pepperoni." },
+      { name: "Beef Wrap", price: K(9800), description: "Beef protein wrap." },
+      { name: "Chicken wrap", price: K(9800), description: "Chicken protein wrap.", featured: true },
+      { name: "Exclusive chicken sandwich", ...TBC, description: "Chicken, salami, cheese, lettuce, tomatoes, onion and pepperoni." },
     ],
   },
   {
     name: "Smoothies",
     description: null,
     items: [
-      { name: "Epic", price: K(4000), description: "Spinach, banana, honey and moringa." },
-      { name: "Vintage", price: K(4000), description: "Cucumber, pawpaw, kale, mint leaf and honey." },
-      { name: "Sunny Hawaii", price: K(4000), description: "Banana, coconut water, mango and vanilla extract." },
-      { name: "Very Berry", price: K(4500), description: "Strawberry, banana, blueberry, grape, coconut milk and honey.", featured: true },
-      { name: "Sweet Melon", price: K(4000), description: "Sweet melon, cucumber, mint leaf and banana." },
-      { name: "Blueray", price: K(4500), description: "Blueberry, strawberry, banana, Greek yoghurt, sesame seed and honey." },
-      // Open questions: these three have no confirmed name (the notes call two of them "High protein"). Rename and switch on in admin.
-      { name: "Banana oat smoothie (name to confirm)", price: K(4000), description: "Yoghurt, oats, banana, honey, vanilla extract and cinnamon.", active: false },
-      { name: "High protein smoothie 1 (name to confirm)", price: K(5000), description: "Banana, blueberries, oats, yoghurt, peanut butter, honey, almond milk and protein powder.", active: false },
-      { name: "High protein smoothie 2 (name to confirm)", price: K(4500), description: "Strawberry, Greek yoghurt, mixed berries, chia seed and almond milk.", active: false },
+      { name: "Epic", price: K(8700), description: "Spinach, banana, honey and moringa." },
+      { name: "Very Berry", price: K(9900), description: "Strawberry, banana, blueberry, grape, coconut milk and honey.", featured: true },
+      { name: "Bandate", price: K(7800), description: "Smoothie." },
+      { name: "Blue Ray", price: K(8600), description: "Blueberry, strawberry, banana, Greek yoghurt, sesame seed and honey." },
+      { name: "Protein Boost", price: K(15400), description: "Protein smoothie." },
+      { name: "Protein Shake", price: K(15200), description: "Protein smoothie." },
     ],
   },
   {
-    name: "Parfait",
-    description: null,
-    // Confirmed with madam: every parfait has the same ingredients; the customer only picks the size (Medium 350ml, Big 500ml).
-    items: [{ name: "Parfait", price: K(3500), description: "Greek yoghurt, granola, almond nuts, cashew nut, coconut, raisin and fresh fruit: blueberry, kiwi, strawberry, grapes and apple.", groups: [PARFAIT_SIZE.name] }],
-  },
-  {
-    name: "Overnight oats & chia pudding",
+    name: "Parfait & chia pudding",
     description: null,
     items: [
-      { name: "Overnight oat", price: K(4000), description: "Oat, almond milk, chia seed, blueberry, strawberry, honey and banana." },
-      { name: "Chia pudding", price: K(4000), description: "Chia seed, yoghurt, fruit puree, honey, almond nuts, strawberry, grape, blueberry and coconut milk." },
+      { name: "Parfait", price: K(6500), description: "Greek yoghurt, granola, almond nuts, cashew nut, coconut, raisin and fresh fruit: blueberry, kiwi, strawberry, grapes and apple.", groups: ["Parfait size"] },
+      { name: "Chia pudding", price: K(7500), description: "Chia seed, yoghurt, fruit puree, honey, almond nuts, strawberry, grape, blueberry and coconut milk.", groups: ["Chia Size"] },
     ],
   },
-  // Open question: ingredients and prices aren't recorded. Shown anyway at the owner's request (26 Nov 2026).
   {
-    name: "Detox juices",
+    name: "Fresh fruit slush",
     description: null,
-    items: ["Cleanser", "Polo", "Tummy Blast"].map((name) => ({ name, price: K(3500), description: "Detox juice." })),
+    items: [{ name: "Fresh Fruit Slush", ...TBC, description: "Fresh fruit slush." }],
   },
   {
-    name: "Juice blends",
-    description: "Natural juice blends, pressed fresh.",
+    name: "Juices",
+    description: "Pressed fresh.",
     items: [
-      { name: "My Skin", price: K(3500), description: "Carrot, pineapple, ginger, turmeric and orange.", featured: true },
-      { name: "Imperial", price: K(3500), description: "Sweet melon, pineapple, watermelon and beetroot." },
-      { name: "Vitamin See", price: K(3500), description: "Pineapple, sweet melon, yellow bell pepper and ginger." },
-      { name: "Refuel", price: K(3500), description: "Pineapple, cucumber and beetroot." },
-      { name: "Immune Hero", price: K(3500), description: "Pineapple, orange, cucumber, lime, ginger and lemongrass." },
-      { name: "Sea Breeze", price: K(3500), description: "Carrot, coconut, clove, ginger and date." },
-      { name: "Mixed Juice", price: K(3500), description: "Pineapple, orange, watermelon, carrot and ginger." },
+      { name: "Orange juice", price: K(6000), description: "Freshly pressed orange." },
+      { name: "Refuel", price: K(6000), description: "Pineapple, cucumber and beetroot." },
+      { name: "My Skin", price: K(6000), description: "Carrot, pineapple, ginger, turmeric and orange.", featured: true },
+      { name: "Imperial", price: K(6000), description: "Sweet melon, pineapple, watermelon and beetroot." },
+      { name: "Vitamin See", price: K(6000), description: "Pineapple, sweet melon, yellow bell pepper and ginger." },
+      { name: "Immune Hero", price: K(6000), description: "Pineapple, orange, cucumber, lime, ginger and lemongrass." },
+      { name: "Sea Breeze", price: K(6000), description: "Carrot, coconut, clove, ginger and date." },
+      { name: "Mixed Juice", price: K(6500), description: "Pineapple, orange, watermelon, carrot and ginger." },
+      { name: "Pineapple juice", price: K(6500), description: "Freshly pressed pineapple." },
+      { name: "Watermelon juice", price: K(6000), description: "Freshly pressed watermelon." },
     ],
   },
   {
-    name: "Fresh juices",
-    description: "Single-fruit juices.",
+    name: "Detox",
+    description: null,
+    items: ["Polo", "Cleanser", "Tummy Blast"].map((name) => ({ name, price: K(6000), description: "Detox juice." })),
+  },
+  {
+    name: "Shots",
+    description: null,
     items: [
-      { name: "Orange juice", price: K(3000), description: "Freshly pressed orange." },
-      { name: "Pineapple juice", price: K(3000), description: "Freshly pressed pineapple." },
-      { name: "Watermelon juice", price: K(3000), description: "Freshly pressed watermelon." },
+      ...["Healer", "Pincu", "Greenland"].map((name) => ({ name, price: K(2000), description: "Wellness shot." })),
+      ...["Bloody Boost", "Ranger", "Baby Girl"].map((name) => ({ name, price: K(2000), description: "Glowing skin shot." })),
     ],
   },
-  // Open question: ingredients and prices aren't recorded. Shown anyway at the owner's request (26 Nov 2026).
   {
-    name: "Wellness shots",
+    name: "Granola",
     description: null,
-    items: ["Healer", "Greenland", "Pincu"].map((name) => ({ name, price: K(1500), description: "Wellness shot." })),
-  },
-  {
-    name: "Glowing skin shots",
-    description: null,
-    items: ["Bloody Boost", "Ranger", "Baby Girl"].map((name) => ({ name, price: K(1500), description: "Glowing skin shot." })),
+    items: [{ name: "Granola", price: K(10000), description: "Kiros granola.", groups: ["Granola size"] }],
   },
 ];
 
-export const ALL_GROUPS: GroupSpec[] = [...SALAD_GROUPS, PARFAIT_SIZE];
+const ALL_GROUPS: GroupSpec[] = [...SALAD_GROUPS, ...SIZE_GROUPS];
 
-export const FARMSHOP_MENU_DESCRIPTION = "Build-your-own salads, signature salads, fruit salads, shawarma, smoothies, parfait, overnight oats and fresh juices.";
+export const FARMSHOP_MENU_DESCRIPTION = "Build-your-own and signature salads, wraps, smoothies, parfait and chia pudding, juices, detox, shots and granola.";
 
 /** What customers see. Databases seeded earlier call it "FarmShop Menu"; the seed script still recognises that name. */
 export const FARMSHOP_MENU_NAME = "Kiros Menu";

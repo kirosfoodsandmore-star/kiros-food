@@ -22,11 +22,19 @@ export interface AboutContent {
 
 /** Home-page copy. Each field falls back to generic restaurant wording when left out. */
 export interface HomeContent {
+  /** The business's full name, as a line above the hero headline and in the footer (the badge itself says only "Kiros Foods"). */
+  businessName?: string
+  /** A one-line promise about the product, shown with the hero buttons and in the footer. */
+  promise?: string
   /** The paragraph under the hero headline. */
   heroIntro?: string
+  /** The same paragraph without any mention of branches; used while Settings → "Show branches to customers" is off. */
+  heroIntroNoBranches?: string
   /** The two-line chat shown floating beside the hero dish: [customer, team]. */
   heroChat?: [string, string]
-  /** "How it works", step 2 ("Make it yours"). */
+  /** "How it works", step 1 for a restaurant with its own build-your-own flow: it leads the steps, then comes where to order from (or "Place your order") and live tracking. Without it the steps run branch, "Make it yours", tracking. */
+  buildStep?: { title: string; text: string }
+  /** "How it works", step 2 ("Make it yours"), when there is no `buildStep`. */
   makeItYours?: string
   /** The intro under the "Build your own" heading. */
   buildYourOwnIntro?: string
@@ -54,6 +62,9 @@ export interface StorefrontExtras {
   legal?: boolean
 }
 
+/** The paragraph under the hero headline (the client's own wording). */
+const KIROS_HERO_INTRO = "Your number-one juice bar for fresh, natural juices, smoothies, yogurt, healthy salads, and premium-quality organic farm products."
+
 // From "KIROS FAQ Content.docx" (copied from kiros.ng). Sunday is written "12:30am" on the website, which the
 // document flags as a probable typo; it is shown as 12:30pm here.
 const KIROS_FOODS: StorefrontExtras = {
@@ -62,9 +73,13 @@ const KIROS_FOODS: StorefrontExtras = {
   // From "KIROS FarmShop — Menu Ordering User Stories.md": the shop menu is salads (build your own or a signature
   // salad), fruit salads, shawarma, wraps and sandwiches, smoothies, parfait, overnight oats and chia pudding, and juices.
   home: {
-    heroIntro: "Build your own salad from over 40 fresh ingredients, or pick a signature salad, smoothie, fresh juice or shawarma. Delivery or pickup from your nearest KIROS branch.",
+    businessName: "Kiros Juice and Salad Bar",
+    promise: "100% natural and no additives",
+    // Says nothing about branches, so the same line serves while Settings → "Show branches to customers" is off.
+    heroIntro: KIROS_HERO_INTRO,
+    heroIntroNoBranches: KIROS_HERO_INTRO,
     heroChat: ["Dressing on the side, please?", "Of course! Packing your salad now."],
-    makeItYours: "Choose a base, up to 10 fillings, 2 cravings and a dressing. Want protein? Go for the protein salad: 4 cravings and your pick of protein. The price updates as you go.",
+    buildStep: { title: "Build your salad", text: "Choose a base, up to 10 fillings, 2 cravings and a dressing. Want protein? Go for the protein salad: 4 cravings and your pick of protein. The price updates as you go." },
     buildYourOwnIntro: "Start with a base, add up to 10 fillings, pick 2 cravings and finish with a dressing. Want protein? The protein salad takes 4 cravings plus a protein of your choice. Watch the price update as you build.",
   },
   salesEmail: "sales@kiros.ng",

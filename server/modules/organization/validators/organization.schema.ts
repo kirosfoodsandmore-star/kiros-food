@@ -33,6 +33,7 @@ export const updateRestaurantSchema = z.object({
       notifyStaffNewOrders: z.boolean(),
       notifyCustomersByEmail: z.boolean(),
       defaultBranchId: z.string().uuid().nullable(),
+      showBranches: z.boolean(),
     })
     .partial()
     .refine((b) => Object.keys(b).length > 0, "Nothing to update"),

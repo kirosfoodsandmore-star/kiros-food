@@ -96,7 +96,7 @@ export function OptionGroupPanel({ group, selected, onChange, fmt, showError }: 
 const NONE = "__none__"
 
 function OptionPrice({ delta, available, fmt }: { delta: number; available: boolean; fmt: CurrencyFormat }) {
-  if (!available) return <span className="text-xs text-destructive">Sold out</span>
+  if (!available) return <span className="text-xs font-medium text-muted-foreground">Sold out</span>
   if (delta === 0) return null
   return (
     <span className="text-sm text-muted-foreground">

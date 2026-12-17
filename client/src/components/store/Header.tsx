@@ -78,19 +78,21 @@ export function StoreHeader() {
         </nav>
 
         <div className="flex min-w-0 flex-1 items-center justify-end gap-0.5 sm:gap-1">
-          <button
-            type="button"
-            onClick={() => open("branch")}
-            title={branchLabel}
-            aria-label={branchLabel}
-            className="mr-1 flex min-w-0 flex-1 items-center gap-2 rounded-full border px-3 py-1.5 text-left text-sm transition-colors hover:bg-muted md:max-w-52 md:flex-none"
-            data-cy="branch-pill"
-          >
-            <MapPin className="size-4 shrink-0 text-primary" />
-            <span className="min-w-0 flex-1 truncate font-medium">{branch ? branch.name : "Choose a branch"}</span>
-            {state ? <span className={cn("size-2 shrink-0 rounded-full", state === "open" ? "bg-success" : "bg-destructive")} aria-hidden /> : null}
-            <ChevronDown className="size-4 shrink-0 opacity-60" />
-          </button>
+          {profile.showBranches ? (
+            <button
+              type="button"
+              onClick={() => open("branch")}
+              title={branchLabel}
+              aria-label={branchLabel}
+              className="mr-1 flex min-w-0 flex-1 items-center gap-2 rounded-full border px-3 py-1.5 text-left text-sm transition-colors hover:bg-muted md:max-w-52 md:flex-none"
+              data-cy="branch-pill"
+            >
+              <MapPin className="size-4 shrink-0 text-primary" />
+              <span className="min-w-0 flex-1 truncate font-medium">{branch ? branch.name : "Choose a branch"}</span>
+              {state ? <span className={cn("size-2 shrink-0 rounded-full", state === "open" ? "bg-success" : "bg-muted-foreground/60")} aria-hidden /> : null}
+              <ChevronDown className="size-4 shrink-0 opacity-60" />
+            </button>
+          ) : null}
 
           <Button variant="ghost" size="icon" onClick={() => open("search")} aria-label="Search (press / )" title="Search ( / )" data-cy="search-toggle">
             <Search />

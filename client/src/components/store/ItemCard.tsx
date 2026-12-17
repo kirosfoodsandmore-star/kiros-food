@@ -42,7 +42,7 @@ export const ItemCard = memo(({ item, slug, fmt, view = "grid" }: Props) => {
       <>
         <div className="relative aspect-[4/3] overflow-hidden bg-muted">
           <FoodArt name={item.name} imageUrl={item.imageUrl} grayscale={soldOut} className="transition duration-500 group-hover:scale-[1.04]" />
-          {soldOut ? <Badge variant="destructive" className="absolute left-2 top-2">Sold out</Badge> : item.isFeatured ? <Badge variant="accent" className="absolute left-2 top-2">Favourite</Badge> : null}
+          {soldOut ? <Badge className="absolute left-2 top-2 border-transparent bg-foreground text-background shadow-sm">Sold out</Badge> : item.isFeatured ? <Badge variant="accent" className="absolute left-2 top-2">Favourite</Badge> : null}
         </div>
         <div className={cn("p-3", soldOut && "opacity-60")}>
           <p className="font-medium leading-snug">{item.name}</p>

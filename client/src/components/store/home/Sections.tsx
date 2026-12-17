@@ -1,5 +1,5 @@
 // Storefront home sections below the hero: dish marquee, kitchens, how it works, categories, favourites.
-import { ArrowRight, ArrowUpRight, Bike, ChefHat, ChevronLeft, ChevronRight, MapPin } from "lucide-react"
+import { ArrowRight, ArrowUpRight, Bike, ChefHat, ChevronLeft, ChevronRight, MapPin, Salad, ShoppingBasket } from "lucide-react"
 import { useRef, type CSSProperties, type ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { ItemCard } from "@/components/store/ItemCard"
@@ -58,12 +58,12 @@ export function DishMarquee({ names }: { names: string[] }) {
 }
 
 /** One large card per menu ("collection") with a cursor-following spotlight. */
-export function Kitchens({ menus, onOpen }: { menus: StoreMenuSummary[]; onOpen: (id: string) => void }) {
+export function Kitchens({ menus, onOpen, showBranches = true }: { menus: StoreMenuSummary[]; onOpen: (id: string) => void; showBranches?: boolean }) {
   const [ref] = useReveal<HTMLDivElement>()
   return (
     <section data-cy="menu-intro">
       <SectionHeading eyebrow="Our menus" title={<>{menus.length} menus. <span className="text-muted-foreground">One order.</span></>}>
-        Mix and match from every menu at your branch — it all arrives together.
+        {showBranches ? "Mix and match from every menu at your branch — it all arrives together." : "Mix and match from every menu — it all arrives together."}
       </SectionHeading>
       <div ref={ref} className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {menus.map((m, i) => {
@@ -98,13 +98,18 @@ export function Kitchens({ menus, onOpen }: { menus: StoreMenuSummary[]; onOpen:
 }
 
 /** Three steps with a hand-drawn connector that draws itself on scroll. */
-export function HowItWorks({ branchCount, cityCount, makeItYours }: { branchCount: number; cityCount: number; makeItYours?: string }) {
+export function HowItWorks({ branchCount, cityCount, buildStep, makeItYours, showBranches = true }: { branchCount: number; cityCount: number; buildStep?: { title: string; text: string }; makeItYours?: string; showBranches?: boolean }) {
   const [ref] = useReveal<HTMLDivElement>(0.25)
-  const steps = [
-    { icon: MapPin, title: "Pick your branch", text: branchCount > 1 ? `${plural(branchCount, "branch", "branches")} across ${plural(cityCount, "city", "cities")}. We'll show you who's open and who delivers to you.` : "See opening hours and whether we deliver to you." },
-    { icon: ChefHat, title: "Make it yours", text: makeItYours ?? "Sizes, sides and extras — choose exactly what you want, and the price updates as you go." },
-    { icon: Bike, title: "Track it live", text: "Follow your order from our kitchen to your door, and chat with our team any time." },
-  ]
+  // With a build-your-own flow of its own, that is step 1 and the browsing step turns into "Place your order".
+  const where = showBranches
+    ? { icon: MapPin, title: "Pick your branch", text: branchCount > 1 ? `${plural(branchCount, "branch", "branches")} across ${plural(cityCount, "city", "cities")}. We'll show you who's open and who delivers to you.` : "See opening hours and whether we deliver to you." }
+    : buildStep
+      ? { icon: ShoppingBasket, title: "Place your order", text: "Choose delivery or pickup, then check out in a few taps." }
+      : { icon: ShoppingBasket, title: "Browse the menu", text: "See what's fresh today and add what you like to your bag." }
+  const track = { icon: Bike, title: "Track it live", text: "Follow your order from our kitchen to your door, and chat with our team any time." }
+  const steps = buildStep
+    ? [{ icon: Salad, ...buildStep }, where, track]
+    : [where, { icon: ChefHat, title: "Make it yours", text: makeItYours ?? "Sizes, sides and extras — choose exactly what you want, and the price updates as you go." }, track]
   return (
     <section data-cy="how-it-works">
       <SectionHeading eyebrow="How it works" title="Three taps to something delicious" />
@@ -153,7 +158,7 @@ export function CategoryTiles({ slug, categories }: { slug: string; categories: 
 }
 
 /** Horizontal favourites carousel with edge fades and arrow controls. */
-export function Favourites({ slug, fmt, items, loading, hasBranch }: { slug: string; fmt: CurrencyFormat; items: StoreItemCard[]; loading: boolean; hasBranch: boolean }) {
+export function Favourites({ slug, fmt, items, loading, hasBranch, showBranches = true }: { slug: string; fmt: CurrencyFormat; items: StoreItemCard[]; loading: boolean; hasBranch: boolean; showBranches?: boolean }) {
   const track = useRef<HTMLDivElement>(null)
   const scroll = (dir: 1 | -1) => track.current?.scrollBy({ left: dir * track.current.clientWidth * 0.8, behavior: "smooth" })
   const [ref] = useReveal<HTMLDivElement>()
@@ -178,7 +183,7 @@ export function Favourites({ slug, fmt, items, loading, hasBranch }: { slug: str
                   <ItemCard item={item} slug={slug} fmt={fmt} />
                 </div>
               ))}
-          {!loading && items.length === 0 ? <p className="text-sm text-muted-foreground">{hasBranch ? "No favourites yet." : "Choose a branch to see favourites."}</p> : null}
+          {!loading && items.length === 0 ? <p className="text-sm text-muted-foreground">{hasBranch || !showBranches ? "No favourites yet." : "Choose a branch to see favourites."}</p> : null}
         </div>
       </div>
     </section>

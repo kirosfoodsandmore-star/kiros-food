@@ -49,7 +49,7 @@ const AUTO_BRANCH = "auto"
 
 type BrandForm = {
   name: string; slug: string; tagline: string; phone: string; email: string; address: string; currencyCode: string; currencySymbol: string; currencyDecimals: number; timezone: string; orderPrefix: string
-  notifyStaffNewOrders: boolean; notifyCustomersByEmail: boolean; defaultBranchId: string; instagram: string; facebook: string; tiktok: string; whatsapp: string
+  notifyStaffNewOrders: boolean; notifyCustomersByEmail: boolean; defaultBranchId: string; showBranches: boolean; instagram: string; facebook: string; tiktok: string; whatsapp: string
 }
 
 function BrandSettings() {
@@ -60,7 +60,7 @@ function BrandSettings() {
   const { data: branches } = useBranches()
   const [form, setForm] = useState<BrandForm | null>(null)
   useEffect(() => {
-    if (r) setForm({ name: r.name, slug: r.slug, tagline: r.tagline ?? "", phone: r.phone ?? "", email: r.email ?? "", address: r.address ?? "", currencyCode: r.currencyCode, currencySymbol: r.currencySymbol, currencyDecimals: r.currencyDecimals, timezone: r.timezone, orderPrefix: r.orderPrefix, notifyStaffNewOrders: r.notifyStaffNewOrders, notifyCustomersByEmail: r.notifyCustomersByEmail, defaultBranchId: r.defaultBranchId ?? AUTO_BRANCH, instagram: r.socialLinks?.instagram ?? "", facebook: r.socialLinks?.facebook ?? "", tiktok: r.socialLinks?.tiktok ?? "", whatsapp: r.socialLinks?.whatsapp ?? "" })
+    if (r) setForm({ name: r.name, slug: r.slug, tagline: r.tagline ?? "", phone: r.phone ?? "", email: r.email ?? "", address: r.address ?? "", currencyCode: r.currencyCode, currencySymbol: r.currencySymbol, currencyDecimals: r.currencyDecimals, timezone: r.timezone, orderPrefix: r.orderPrefix, notifyStaffNewOrders: r.notifyStaffNewOrders, notifyCustomersByEmail: r.notifyCustomersByEmail, defaultBranchId: r.defaultBranchId ?? AUTO_BRANCH, showBranches: r.showBranches, instagram: r.socialLinks?.instagram ?? "", facebook: r.socialLinks?.facebook ?? "", tiktok: r.socialLinks?.tiktok ?? "", whatsapp: r.socialLinks?.whatsapp ?? "" })
   }, [r])
   // Picking a currency also fills in its usual symbol (still editable). Stable callbacks keep the big pickers from re-rendering.
   const pickCurrency = useCallback((code: string) => setForm((f) => (f ? { ...f, currencyCode: code, currencySymbol: currencySymbolFor(code) } : f)), [])
@@ -82,7 +82,17 @@ function BrandSettings() {
           <Field label="Phone"><Input {...text("phone")} /></Field>
           <Field label="Contact email" hint="Replies to customer emails go here."><Input type="email" {...text("email")} /></Field>
           <Field label="Address"><Textarea {...text("address")} /></Field>
-          <Field label="Branch shown to new visitors" hint="First-time visitors see this branch's menu until they choose another. If it is closed or paused, an open branch is shown instead.">
+          <label className="flex items-start gap-3 rounded-xl border p-3 text-sm" data-cy="settings-show-branches-row">
+            <Switch className="mt-0.5" checked={form.showBranches} disabled={!manage} onCheckedChange={(v) => setForm({ ...form, showBranches: v })} data-cy="settings-show-branches" />
+            <span>
+              <span className="block font-medium">Show branches to customers</span>
+              <span className="block text-muted-foreground">Lets customers see and choose a branch: the branch picker, branch names, opening status and the branch list. Off hides all of it and everyone orders from the branch below.</span>
+            </span>
+          </label>
+          <Field
+            label={form.showBranches ? "Branch shown to new visitors" : "Branch customers order from"}
+            hint={form.showBranches ? "First-time visitors see this branch's menu until they choose another. If it is closed or paused, an open branch is shown instead." : "Branches are hidden from customers, so everyone is served from this branch. Leave it on Automatic to use the first open branch. If the branch you pick is paused, an open one is used instead."}
+          >
             <Select value={form.defaultBranchId} onValueChange={(v) => setForm({ ...form, defaultBranchId: v })} disabled={!manage}>
               <SelectTrigger data-cy="settings-default-branch"><SelectValue /></SelectTrigger>
               <SelectContent>

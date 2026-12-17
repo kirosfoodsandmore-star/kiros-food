@@ -1,6 +1,6 @@
 // Storefront footer: an ink call-to-action overlapping a rich footer — contact details ("Got any questions?"),
 // quick links, head office with hours, live branch status, socials, policies and a giant wordmark.
-// Name, phone, email, address and social links come from Settings; sales email, hours and the company
+// Name, phone, address and social links come from Settings (its email is not shown here); sales email, hours and the company
 // links come from lib/storefrontExtras.
 import { Apple, ArrowRight, ArrowUp, Clock, Download, Headset, Leaf, Mail, MapPin, MessageCircle, Phone } from "lucide-react"
 import { Link, useMatch } from "react-router-dom"
@@ -42,8 +42,10 @@ export function StoreFooter() {
   const skipPromo = onOrderPage || onContactPage
   const branch = branches?.find((b) => b.id === branchId)
   const whatsapp = profile.socialLinks?.whatsapp ?? null
-  const shownBranches = (branches ?? []).slice(0, 5)
-  const more = (branches?.length ?? 0) - shownBranches.length
+  // Settings → "Show branches to customers": off hides the promo band's branch button and the "Our branches" column.
+  const showBranches = profile.showBranches
+  const shownBranches = showBranches ? (branches ?? []).slice(0, 5) : []
+  const more = showBranches ? (branches?.length ?? 0) - shownBranches.length : 0
   const year = new Date().getFullYear()
   const team = useTeamEntries()
   const links: FooterLink[] = [...storeNavLinks(slug).filter((l) => l.label !== "Delivery"), { label: "My orders", href: `/${slug}/orders` }, { label: "Account", href: `/${slug}/account` }, ...team.entries.map((e) => ({ label: e.label, href: e.href }))]
@@ -61,24 +63,26 @@ export function StoreFooter() {
             <Apple className="animate-float absolute bottom-[-2rem] right-44 hidden size-32 -rotate-12 text-white/10 [animation-delay:-3s] md:block" strokeWidth={1} />
           </div>
           <h2 className="max-w-xl font-display text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl">
-            Stocking up? <span className="animate-gradient-pan bg-gradient-to-r from-accent via-gold to-accent bg-clip-text text-transparent">Let's get it to you.</span>
+            Stocking up? <span className="animate-gradient-pan bg-gradient-to-r from-accent via-mint to-accent bg-clip-text text-transparent">Let's get it to you.</span>
           </h2>
           <p className="mt-4 max-w-md text-ink-foreground/75">
-            {branch ? <>Fresh produce and groceries are a few taps away at <b className="font-semibold text-ink-foreground">{branch.name}</b>.</> : "Fresh produce and groceries are a few taps away. Pick the branch nearest you to get started."}
+            {!showBranches ? "Fresh produce and groceries are a few taps away." : branch ? <>Fresh produce and groceries are a few taps away at <b className="font-semibold text-ink-foreground">{branch.name}</b>.</> : "Fresh produce and groceries are a few taps away. Pick the branch nearest you to get started."}
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button variant="accent" size="lg" className="btn-shine h-12 rounded-full px-7" asChild data-cy="footer-order">
-              <Link to={`/${slug}/menu`}>Start your order <ArrowRight /></Link>
+              <Link to={`/${slug}/menu`}>Place your order <ArrowRight /></Link>
             </Button>
-            <Button variant="outline" size="lg" className="h-12 rounded-full border-white/20 bg-white/5 px-6 text-ink-foreground hover:bg-white/15" onClick={() => open("branch")}>
-              <MapPin /> {branch ? "Change branch" : "Find a branch"}
-            </Button>
+            {showBranches ? (
+              <Button variant="outline" size="lg" className="h-12 rounded-full border-white/20 bg-white/5 px-6 text-ink-foreground hover:bg-white/15" onClick={() => open("branch")}>
+                <MapPin /> {branch ? "Change branch" : "Find a branch"}
+              </Button>
+            ) : null}
           </div>
         </div>
       </div>}
 
       <div className={cn("overflow-hidden bg-ink text-ink-foreground", skipPromo ? "pt-12" : "-mt-24 pt-36", onItemPage && "pb-24 md:pb-0")}>
-        <div className={cn("mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 pb-12 text-sm sm:grid-cols-2", onContactPage ? "gap-8 pb-8 lg:grid-cols-[1.25fr_0.8fr_1.2fr]" : "lg:grid-cols-[1.25fr_0.8fr_1.2fr_1fr]")}>
+        <div className={cn("mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 pb-12 text-sm sm:grid-cols-2", onContactPage ? "gap-8 pb-8 lg:grid-cols-[1.25fr_0.8fr_1.2fr]" : shownBranches.length === 0 ? "lg:grid-cols-[1.25fr_0.8fr_1.2fr]" : "lg:grid-cols-[1.25fr_0.8fr_1.2fr_1fr]")}>
           {/* Brand + contact */}
           <div className="space-y-5">
             <Link to={`/${slug}`} className="inline-flex items-center gap-3" aria-label={profile.name}>
@@ -87,15 +91,21 @@ export function StoreFooter() {
             </Link>
             {!onContactPage && (profile.phone || whatsapp) ? (
               <div className="flex items-start gap-3">
-                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 text-gold"><Headset className="size-5" /></span>
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 text-mint"><Headset className="size-5" /></span>
                 <div>
                   <p className="font-display text-base font-semibold">Got any questions?</p>
                   <ul className="mt-1 space-y-1 text-ink-foreground/80">
-                    {profile.phone ? <li><a href={`tel:${profile.phone}`} className={cn("inline-flex items-center gap-2", linkCls)}><Phone className="size-3.5 text-gold" />{formatPhone(profile.phone)}</a></li> : null}
-                    {whatsapp ? <li><a href={`https://wa.me/${whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className={cn("inline-flex items-center gap-2", linkCls)}><MessageCircle className="size-3.5 text-gold" />{formatPhone(whatsapp)} <span className="text-xs text-ink-foreground/50">WhatsApp</span></a></li> : null}
+                    {profile.phone ? <li><a href={`tel:${profile.phone}`} className={cn("inline-flex items-center gap-2", linkCls)}><Phone className="size-3.5 text-mint" />{formatPhone(profile.phone)}</a></li> : null}
+                    {whatsapp ? <li><a href={`https://wa.me/${whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className={cn("inline-flex items-center gap-2", linkCls)}><MessageCircle className="size-3.5 text-mint" />{formatPhone(whatsapp)} <span className="text-xs text-ink-foreground/50">WhatsApp</span></a></li> : null}
                   </ul>
                 </div>
               </div>
+            ) : null}
+            {extras.home?.businessName || extras.home?.promise ? (
+              <p className="max-w-xs leading-relaxed text-ink-foreground/80" data-cy="footer-business">
+                {extras.home.businessName ? <b className="block font-semibold text-ink-foreground">{extras.home.businessName}</b> : null}
+                {extras.home.promise}
+              </p>
             ) : null}
             {profile.tagline ? <p className="max-w-xs leading-relaxed text-ink-foreground/60">{profile.tagline}</p> : null}
             {onContactPage ? null : <SocialLinks links={{ ...profile.socialLinks, ...extras.socialLinks }} tone="ink" />}
@@ -107,7 +117,7 @@ export function StoreFooter() {
             <ul className="space-y-2.5 text-ink-foreground/80">
               {links.map((l) => <li key={l.label}><FooterAnchor link={l} className={linkCls} /></li>)}
               <InstallApp>
-                {(install) => <li><button type="button" onClick={install} className={cn("inline-flex items-center gap-2", linkCls)} data-cy="footer-install"><Download className="size-3.5 text-gold" />Get the app</button></li>}
+                {(install) => <li><button type="button" onClick={install} className={cn("inline-flex items-center gap-2", linkCls)} data-cy="footer-install"><Download className="size-3.5 text-mint" />Get the app</button></li>}
               </InstallApp>
             </ul>
           </nav>
@@ -116,12 +126,11 @@ export function StoreFooter() {
           {onContactPage ? null : <div>
             <h3 className={headingCls}>Head office</h3>
             <ul className="space-y-3 text-ink-foreground/80">
-              {profile.address ? <li className="flex items-start gap-2.5"><MapPin className="mt-0.5 size-4 shrink-0 text-gold" />{profile.address}</li> : null}
-              {profile.email ? <li><a href={`mailto:${profile.email}`} className={cn("inline-flex items-start gap-2.5 break-all", linkCls)}><Mail className="mt-0.5 size-4 shrink-0 text-gold" />{profile.email}</a></li> : null}
-              {extras.salesEmail ? <li><a href={`mailto:${extras.salesEmail}`} className={cn("inline-flex items-start gap-2.5 break-all", linkCls)}><Mail className="mt-0.5 size-4 shrink-0 text-gold" />{extras.salesEmail} <span className="text-xs text-ink-foreground/50">Sales</span></a></li> : null}
+              {profile.address ? <li className="flex items-start gap-2.5"><MapPin className="mt-0.5 size-4 shrink-0 text-mint" />{profile.address}</li> : null}
+              {extras.salesEmail ? <li><a href={`mailto:${extras.salesEmail}`} className={cn("inline-flex items-start gap-2.5 break-all", linkCls)}><Mail className="mt-0.5 size-4 shrink-0 text-mint" />{extras.salesEmail} <span className="text-xs text-ink-foreground/50">Sales</span></a></li> : null}
               {extras.hours?.length ? (
                 <li className="flex items-start gap-2.5">
-                  <Clock className="mt-0.5 size-4 shrink-0 text-gold" />
+                  <Clock className="mt-0.5 size-4 shrink-0 text-mint" />
                   <span>{extras.hours.map((h) => <span key={h} className="block">{h}</span>)}</span>
                 </li>
               ) : null}
@@ -144,7 +153,7 @@ export function StoreFooter() {
                   </li>
                 ))}
               </ul>
-              {more > 0 ? <button type="button" onClick={() => open("branch")} className="mt-3 text-xs font-medium text-gold hover:underline">+{more} more</button> : null}
+              {more > 0 ? <button type="button" onClick={() => open("branch")} className="mt-3 text-xs font-medium text-mint hover:underline">+{more} more</button> : null}
             </div>
           ) : null}
         </div>

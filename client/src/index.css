@@ -11,22 +11,27 @@
 
   --radius: 0.625rem;
 
-  /* Ink navy + forest green primary + terracotta accent on a cool off-white */
-  --background: #f6f7f4;
-  --foreground: #14213d;
+  /* The Kiros badge, sampled from the logo: forest green (the scalloped edge) as primary, leaf green (the ring)
+     as accent, emerald (the wordmark's shadow) and mint as tints, on a white that leans green. Deep-forest ink
+     replaces black and navy. No orange or red: neither is a brand colour. */
+  --background: #f4f8f1;
+  --foreground: #12281a;
   --card: #ffffff;
-  --card-foreground: #14213d;
-  --muted: #e9ebe6;
-  --muted-foreground: #5b6472;
-  --border: #dfe3dd;
-  --input: #dfe3dd;
-  --ring: #1f6f5c;
-  --primary: #1f6f5c;
+  --card-foreground: #12281a;
+  --muted: #e6eee3;
+  --muted-foreground: #53665a;
+  --border: #d9e5d6;
+  --input: #d9e5d6;
+  --ring: #2f6a3e;
+  --primary: #2f6a3e;
   --primary-foreground: #ffffff;
-  --secondary: #e4efe9;
-  --secondary-foreground: #14402f;
-  --accent: #e2603f;
-  --accent-foreground: #ffffff;
+  --secondary: #e1f0dd;
+  --secondary-foreground: #1d4a2a;
+  --accent: #4ea254;
+  /* Leaf green is too light for white text: dark forest on it reads at 5:1. */
+  --accent-foreground: #0c2515;
+  --emerald: #00a85a;
+  /* Reserved for errors and destructive actions (a state colour, not part of the brand palette). */
   --destructive: #c0392b;
   --destructive-foreground: #ffffff;
   --success: #1f8a4c;
@@ -38,30 +43,32 @@
   --chart-2: #eb6834;
   --chart-3: #1baf7a;
 
-  /* Showcase surfaces (storefront hero/footer): deep ink in both themes. */
-  --ink: #0b1322;
-  --ink-foreground: #f2f4f8;
-  --gold: #f2b84b;
+  /* Showcase surfaces (storefront hero/footer): deep forest in both themes. */
+  --ink: #0e2a1a;
+  --ink-foreground: #f1f7ef;
+  /* Pale leaf green for icons, eyebrows and highlights on the dark surfaces. */
+  --mint: #a9e0ae;
 }
 
 .dark {
   /* Native controls (date/time pickers, scrollbars) follow the theme. */
   color-scheme: dark;
-  --background: #0f1626;
-  --foreground: #eef1f6;
-  --card: #16203a;
-  --card-foreground: #eef1f6;
-  --muted: #1f2a45;
-  --muted-foreground: #9aa6bd;
-  --border: #283555;
-  --input: #283555;
-  --ring: #4fb39a;
-  --primary: #4fb39a;
-  --primary-foreground: #0b1a15;
-  --secondary: #1d3b32;
-  --secondary-foreground: #c7eadf;
-  --accent: #f0785a;
-  --accent-foreground: #1a0d08;
+  --background: #0c1a12;
+  --foreground: #eaf3ea;
+  --card: #13271b;
+  --card-foreground: #eaf3ea;
+  --muted: #1b3426;
+  --muted-foreground: #9bb3a2;
+  --border: #25402f;
+  --input: #25402f;
+  --ring: #6cc276;
+  --primary: #5cb866;
+  --primary-foreground: #08170e;
+  --secondary: #1a3a27;
+  --secondary-foreground: #c9ecd0;
+  --accent: #7ccf85;
+  --accent-foreground: #08170e;
+  --emerald: #1fd07a;
   --destructive: #e8786b;
   --destructive-foreground: #1a0a08;
   --success: #45c272;
@@ -94,6 +101,7 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-emerald: var(--emerald);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
@@ -104,7 +112,7 @@
   --color-chart-3: var(--chart-3);
   --color-ink: var(--ink);
   --color-ink-foreground: var(--ink-foreground);
-  --color-gold: var(--gold);
+  --color-mint: var(--mint);
 }
 
 @layer base {
@@ -249,6 +257,21 @@
 @keyframes kiros-card-in {
   from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.97); }
 }
+/* Hero slider: the progress bar of the active slide (its end advances the slider), the photo settling in, and a fade. */
+@keyframes kiros-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes kiros-settle {
+  from { transform: scale(1.14); }
+  to { transform: scale(1); }
+}
+@keyframes kiros-fade {
+  from { opacity: 0; }
+}
+@keyframes kiros-spin {
+  to { transform: rotate(360deg); }
+}
 
 @utility animate-aurora {
   animation: kiros-aurora 18s ease-in-out infinite;
@@ -265,6 +288,32 @@
 }
 @utility animate-card-in {
   animation: kiros-card-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Hero slider. Slides sit side by side and glide across (see HeroSlider); the active one brings its copy in
+   piece by piece and its photo settles. Inactive slides keep their final state, so a slide leaving the stage
+   never blanks out mid-glide. */
+.hero-slide {
+  transition: transform 800ms cubic-bezier(0.65, 0, 0.25, 1);
+}
+.hero-slide[data-jump] {
+  transition: none;
+}
+.hero-slide[data-active] .slide-rise {
+  animation: kiros-card-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--i, 0) * 90ms + 220ms) both;
+}
+.hero-slide[data-active] .slide-settle {
+  animation: kiros-settle 7s cubic-bezier(0.2, 0.6, 0.2, 1) both;
+}
+.hero-slide[data-active][data-jump] {
+  animation: kiros-fade 0.6s ease-out both;
+}
+.slider-progress {
+  transform-origin: left center;
+  animation: kiros-fill var(--slide-ms, 5500ms) linear both;
+}
+.spin-slow {
+  animation: kiros-spin 36s linear infinite;
 }
 
 /* Word-by-word headline: each word is clipped, its inner span rises in (stagger via --i). */
@@ -339,7 +388,7 @@
 
 /* The same fine grid for bright surfaces: dark lines instead of white. */
 .light-grid {
-  background-image: linear-gradient(rgb(20 33 61 / 0.05) 1px, transparent 1px), linear-gradient(90deg, rgb(20 33 61 / 0.05) 1px, transparent 1px);
+  background-image: linear-gradient(rgb(18 60 30 / 0.06) 1px, transparent 1px), linear-gradient(90deg, rgb(18 60 30 / 0.06) 1px, transparent 1px);
   background-size: 56px 56px;
   mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black, transparent);
 }
@@ -356,13 +405,14 @@
   -webkit-text-stroke: 1.5px currentColor;
 }
 
-/* Generated dish artwork palettes (see FoodArt). Built from the theme tokens so reskins carry over. */
-.art-0 { --art-a: var(--primary); --art-b: color-mix(in srgb, var(--primary) 50%, var(--gold)); }
-.art-1 { --art-a: var(--accent); --art-b: color-mix(in srgb, var(--accent) 55%, var(--gold)); }
-.art-2 { --art-a: color-mix(in srgb, var(--gold) 85%, var(--accent)); --art-b: var(--gold); }
-.art-3 { --art-a: var(--info); --art-b: color-mix(in srgb, var(--info) 45%, var(--primary)); }
-.art-4 { --art-a: color-mix(in srgb, var(--accent) 60%, #8e3b5a); --art-b: color-mix(in srgb, var(--accent) 70%, var(--gold)); }
-.art-5 { --art-a: color-mix(in srgb, var(--primary) 70%, var(--info)); --art-b: color-mix(in srgb, var(--primary) 40%, #9fd8c4); }
+/* Generated dish artwork palettes (see FoodArt). Six shades of the brand greens, deep to fresh, built from the
+   theme tokens so reskins carry over. Each stays dark enough behind the white dish icon. */
+.art-0 { --art-a: color-mix(in srgb, var(--primary) 80%, black); --art-b: var(--accent); }
+.art-1 { --art-a: color-mix(in srgb, var(--emerald) 78%, black); --art-b: color-mix(in srgb, var(--emerald) 70%, var(--mint)); }
+.art-2 { --art-a: var(--primary); --art-b: color-mix(in srgb, var(--accent) 60%, var(--mint)); }
+.art-3 { --art-a: color-mix(in srgb, var(--primary) 55%, black); --art-b: color-mix(in srgb, var(--primary) 70%, var(--emerald)); }
+.art-4 { --art-a: color-mix(in srgb, var(--accent) 80%, black); --art-b: color-mix(in srgb, var(--accent) 70%, var(--mint)); }
+.art-5 { --art-a: color-mix(in srgb, var(--primary) 65%, var(--emerald)); --art-b: color-mix(in srgb, var(--primary) 35%, var(--mint)); }
 .food-art {
   background:
     radial-gradient(circle at 25% 20%, rgb(255 255 255 / 0.35), transparent 40%),
@@ -381,8 +431,15 @@
   .animate-gradient-pan,
   .animate-card-in,
   .hero-word > span,
-  .btn-shine::after {
+  .btn-shine::after,
+  .hero-slide .slide-rise,
+  .hero-slide .slide-settle,
+  .hero-slide[data-active][data-jump],
+  .spin-slow {
     animation: none !important;
+  }
+  .hero-slide {
+    transition: none;
   }
   .reveal {
     opacity: 1;

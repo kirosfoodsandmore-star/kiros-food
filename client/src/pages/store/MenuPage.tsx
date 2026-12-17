@@ -15,10 +15,11 @@ import { cn } from "@/lib/utils"
 import { useStoreSession } from "@/stores/storeSession"
 
 export default function MenuPage() {
-  const { slug, fmt } = useStore()
+  const { slug, fmt, profile } = useStore()
+  const showBranches = profile.showBranches
   const location = useLocation()
   const { branchId, menuId, setMenu, open } = useStoreSession()
-  const { data: branches } = useStoreBranches(slug)
+  const { data: branches, isLoading: branchesLoading } = useStoreBranches(slug)
   const branch = branches?.find((b) => b.id === branchId)
   const { data: menus } = useBranchMenus(slug, branchId)
   const activeMenuId = menuId && menus?.some((m) => m.id === menuId) ? menuId : (menus?.[0]?.id ?? null)
@@ -37,6 +38,15 @@ export default function MenuPage() {
 
 
   if (!branchId) {
+    // Branches are hidden, so there is nothing to choose: the shell is about to put the visitor on the default branch.
+    if (!showBranches) {
+      const pending = branchesLoading || (branches?.length ?? 0) > 0
+      return (
+        <div className="py-12 text-center" data-cy="menu-no-branch">
+          <p className="text-muted-foreground">{pending ? "Loading the menu…" : "We aren't taking online orders right now."}</p>
+        </div>
+      )
+    }
     return (
       <div className="py-12 text-center" data-cy="menu-no-branch">
         <p className="text-muted-foreground">Choose a branch to see its menu.</p>
@@ -52,13 +62,15 @@ export default function MenuPage() {
       <section className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-4">
         {/* The min-width makes the controls wrap onto their own row on phones instead of crushing the branch name. */}
         <div className="min-w-[min(100%,16rem)] flex-1">
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">Ordering from</p>
+          {showBranches ? <p className="text-xs uppercase tracking-wide text-muted-foreground">Ordering from</p> : null}
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold">{branch?.name ?? "…"}</h1>
+            <h1 className="text-xl font-semibold">{showBranches ? (branch?.name ?? "…") : (menu?.name ?? "Menu")}</h1>
             {branch ? <span className={cn("text-xs font-medium", branch.isOpen ? "text-success" : "text-destructive")}>{branch.isOpen ? `Open till ${branch.closesAt}` : "Closed · scheduled orders only"}</span> : null}
-            <button type="button" onClick={() => open("branch")} className="text-sm text-primary hover:underline" data-cy="menu-change-branch">
-              Change branch
-            </button>
+            {showBranches ? (
+              <button type="button" onClick={() => open("branch")} className="text-sm text-primary hover:underline" data-cy="menu-change-branch">
+                Change branch
+              </button>
+            ) : null}
           </div>
         </div>
         {menus && menus.length > 1 ? (

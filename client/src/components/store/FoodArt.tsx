@@ -103,10 +103,12 @@ interface FoodArtProps {
   alt?: string
   /** Force a palette class (e.g. "art-1") instead of picking one from the name. */
   palette?: string
+  /** Photos load lazily; pass "eager" for the one above the fold. */
+  loading?: "lazy" | "eager"
 }
 
-export function FoodArt({ name, hint, imageUrl, className, iconClassName, seed, grayscale, alt = "", palette }: FoodArtProps) {
-  if (imageUrl) return <img src={imageUrl} alt={alt} loading="lazy" className={cn("size-full object-cover", grayscale && "grayscale", className)} />
+export function FoodArt({ name, hint, imageUrl, className, iconClassName, seed, grayscale, alt = "", palette, loading = "lazy" }: FoodArtProps) {
+  if (imageUrl) return <img src={imageUrl} alt={alt} loading={loading} className={cn("size-full object-cover", grayscale && "grayscale", className)} />
   const Icon = foodIcon(name, hint)
   return (
     <div className={cn("food-art relative isolate grid size-full place-items-center overflow-hidden", palette ?? artPalette(seed ?? name), grayscale && "grayscale", className)} aria-hidden>

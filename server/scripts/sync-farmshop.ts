@@ -20,7 +20,7 @@ import { CATEGORIES, FARMSHOP_MENU_NAME, LEGACY_FARMSHOP_MENU_NAME } from "./far
 const APPLY = process.argv.includes("--apply");
 
 /** Categories to bring into an existing menu, by their name in scripts/farmshopMenu.ts. */
-const NEW_CATEGORIES = ["Detox juices", "Wellness shots", "Glowing skin shots"];
+const NEW_CATEGORIES = ["Detox", "Shots"];
 
 /** Thrown at the end of a dry run so the transaction rolls back. */
 class DryRunRollback extends Error {}

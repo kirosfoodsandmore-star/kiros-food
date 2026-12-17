@@ -24,6 +24,8 @@ export interface SocialLinks {
 export interface StoreProfile {
   /** Branch shown to first-time visitors; null lets the storefront pick an open one. */
   defaultBranchId: string | null
+  /** False hides every branch picker, name and status on the storefront; everyone is served from the default branch. */
+  showBranches: boolean
   id: string
   name: string
   slug: string

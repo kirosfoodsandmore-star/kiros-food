@@ -20,6 +20,7 @@ export interface RestaurantProfileDTO {
   notifyStaffNewOrders: boolean;
   notifyCustomersByEmail: boolean;
   defaultBranchId: string | null;
+  showBranches: boolean;
   isSuspended: boolean;
   createdAt: Date;
 }
@@ -41,6 +42,8 @@ export interface StorefrontProfileDTO {
   timezone: string;
   /** Branch to show first-time visitors; null lets the storefront pick an open one. */
   defaultBranchId: string | null;
+  /** When false the storefront hides every branch picker, name and status, and serves everyone from the default branch. */
+  showBranches: boolean;
 }
 
 export interface UpdateRestaurantInput {
@@ -60,4 +63,5 @@ export interface UpdateRestaurantInput {
   notifyStaffNewOrders?: boolean;
   notifyCustomersByEmail?: boolean;
   defaultBranchId?: string | null;
+  showBranches?: boolean;
 }

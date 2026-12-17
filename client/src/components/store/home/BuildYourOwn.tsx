@@ -80,7 +80,7 @@ export function BuildYourOwn({ slug, branchId, fmt, items, categoryName, intro }
 
       {/* Live preview */}
       <div className="reveal relative" style={{ "--i": 2 } as CSSProperties}>
-        <div aria-hidden className="absolute -inset-6 -z-10 rounded-[2.5rem] bg-gradient-to-br from-primary/20 via-gold/15 to-accent/20 blur-2xl" />
+        <div aria-hidden className="absolute -inset-6 -z-10 rounded-[2.5rem] bg-gradient-to-br from-primary/20 via-mint/15 to-accent/20 blur-2xl" />
         <div className="overflow-hidden rounded-[2rem] border bg-card shadow-2xl">
           <div className="relative h-44 sm:h-52">
             <FoodArt name={pick.name} hint={categoryName(pick.categoryId)} imageUrl={pick.imageUrl} iconClassName="size-1/3" />

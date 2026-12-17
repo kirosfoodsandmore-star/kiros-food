@@ -1,7 +1,7 @@
 // A policy page (Privacy Policy, Delivery Policy, Terms & Conditions): header, a contents list that follows the reader,
 // numbered sections, and links to the other policies. The text lives in ./legalContent; a restaurant without the `legal`
 // flag in lib/storefrontExtras has no policy pages and falls back to the home page.
-import { ArrowRight, Clock, Mail, Phone } from "lucide-react"
+import { ArrowRight, Clock, Phone } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { Link, Navigate } from "react-router-dom"
 import { useStore } from "@/contexts/StoreContext"
@@ -14,7 +14,7 @@ export const legalPath = (slug: string, to: LegalLinkTarget) => `/${slug}/${to}`
 export default function LegalPage({ doc: key }: { doc: LegalKey }) {
   const { slug, profile } = useStore()
   const enabled = Boolean(storefrontExtras(slug).legal)
-  const doc = useMemo(() => legalDoc(key, { name: profile.name, email: profile.email, phone: profile.phone, address: profile.address }), [key, profile.name, profile.email, profile.phone, profile.address])
+  const doc = useMemo(() => legalDoc(key, { name: profile.name, phone: profile.phone, address: profile.address }), [key, profile.name, profile.phone, profile.address])
   const [active, setActive] = useState(doc.sections[0]?.id ?? "")
 
   useEffect(() => {
@@ -55,7 +55,7 @@ export default function LegalPage({ doc: key }: { doc: LegalKey }) {
 
   return (
     <div className="pb-8" data-cy={`legal-${key}`}>
-      <section className="relative isolate -mt-0 ml-[calc(50%-50vw)] w-screen overflow-hidden bg-gradient-to-br from-[#fffaf0] via-[#f6fbf1] to-[#e6f5ea] text-foreground dark:bg-none dark:bg-ink dark:text-ink-foreground">
+      <section className="relative isolate -mt-0 ml-[calc(50%-50vw)] w-screen overflow-hidden bg-gradient-to-br from-[#f7fcf3] via-[#e8f5e3] to-[#d4ebd1] text-foreground dark:bg-none dark:bg-ink dark:text-ink-foreground">
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
           <div className="light-grid absolute inset-0 dark:hidden" />
           <div className="ink-grid absolute inset-0 hidden dark:block" />
@@ -132,7 +132,6 @@ export default function LegalPage({ doc: key }: { doc: LegalKey }) {
             <h2 className="font-display text-lg font-semibold">Questions about this page?</h2>
             <p className="mt-1 text-sm text-muted-foreground">Our team is happy to help.</p>
             <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-              {profile.email ? <a href={`mailto:${profile.email}`} className="inline-flex items-center gap-2 hover:underline"><Mail className="size-4 text-primary" aria-hidden />{profile.email}</a> : null}
               {profile.phone ? <a href={`tel:${profile.phone}`} className="inline-flex items-center gap-2 hover:underline"><Phone className="size-4 text-primary" aria-hidden />{formatPhone(profile.phone)}</a> : null}
               <Link to={`/${slug}/contact`} className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline">Send us a message <ArrowRight className="size-3.5" aria-hidden /></Link>
             </div>

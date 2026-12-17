@@ -36,7 +36,6 @@ export interface LegalDoc {
 export interface LegalContext {
   /** The name the storefront shows, e.g. "Kiros Foods". */
   name: string
-  email: string | null
   phone: string | null
   address: string | null
 }
@@ -46,7 +45,7 @@ export const LEGAL_UPDATED = "20 November 2026"
 export const LEGAL_ORDER: LegalKey[] = ["privacy-policy", "delivery-policy", "terms"]
 export const LEGAL_LABEL: Record<LegalKey, string> = { "privacy-policy": "Privacy Policy", "delivery-policy": "Delivery Policy", terms: "Terms & Conditions" }
 
-const reach = (c: LegalContext) => [c.email ? `email ${c.email}` : null, c.phone ? `call ${c.phone}` : null].filter(Boolean).join(" or ")
+const reach = (c: LegalContext) => (c.phone ? `call ${c.phone}` : "")
 
 export function legalDoc(key: LegalKey, c: LegalContext): LegalDoc {
   switch (key) {

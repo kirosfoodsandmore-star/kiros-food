@@ -31,7 +31,7 @@ import { AddressPicker } from "./AddressPicker"
 import { SlotPicker } from "./SlotPicker"
 
 export function CartDrawer() {
-  const { slug, fmt } = useStore()
+  const { slug, fmt, profile } = useStore()
   const navigate = useNavigate()
   const qc = useQueryClient()
   const { overlay, close, open, branchId } = useStoreSession()
@@ -163,9 +163,11 @@ export function CartDrawer() {
           {cart ? (
             <p className="text-sm text-muted-foreground">
               From {cart.branchName}
-              <button type="button" className="ml-2 text-primary underline-offset-2 hover:underline" onClick={() => open("branch")} data-cy="cart-change-branch">
-                Change branch
-              </button>
+              {profile.showBranches ? (
+                <button type="button" className="ml-2 text-primary underline-offset-2 hover:underline" onClick={() => open("branch")} data-cy="cart-change-branch">
+                  Change branch
+                </button>
+              ) : null}
             </p>
           ) : null}
         </SheetHeader>

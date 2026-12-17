@@ -26,7 +26,7 @@ export function SocialLinks({ links, tone = "ink", className }: { links: Record<
               rel="noreferrer"
               aria-label={label}
               title={label}
-              className={cn("grid size-10 place-items-center rounded-full border transition hover:-translate-y-0.5", tone === "ink" ? "border-white/15 bg-white/5 hover:border-gold hover:text-gold" : "bg-card hover:border-primary hover:text-primary")}
+              className={cn("grid size-10 place-items-center rounded-full border transition hover:-translate-y-0.5", tone === "ink" ? "border-white/15 bg-white/5 hover:border-mint hover:text-mint" : "bg-card hover:border-primary hover:text-primary")}
             >
               <Icon className="size-4" />
             </a>

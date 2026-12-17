@@ -36,6 +36,8 @@ export interface Organization {
   notifyCustomersByEmail: boolean;
   /** Branch shown to first-time storefront visitors. NULL = automatic (the first open branch). */
   defaultBranchId: string | null;
+  /** Show branches to storefront customers (picker, names, hours, branch list). Off = everyone is served from the default branch. */
+  showBranches: boolean;
   /** Platform admins can suspend a restaurant: storefront and admin sign-in are refused. */
   isSuspended: boolean;
   createdAt: Date;
@@ -65,6 +67,7 @@ export const OrganizationEntity = new EntitySchema<Organization>({
     notifyStaffNewOrders: boolColumn("notify_staff_new_orders", true),
     notifyCustomersByEmail: boolColumn("notify_customers_by_email", true),
     defaultBranchId: uuidColumn("default_branch_id", true),
+    showBranches: boolColumn("show_branches", false),
     isSuspended: boolColumn("is_suspended", false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
