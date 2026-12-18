@@ -2,7 +2,7 @@
 // The slider moves on its own (slides glide across, the copy rises in, the photo settles), pauses while someone
 // is looking at it (pointer, keyboard focus, a finger, or the pause button) and can be swiped, stepped with the
 // arrows or jumped to from the progress dots. Everything is in the logo's greens.
-import { ArrowRight, Bike, ChefHat, ChevronLeft, ChevronRight, Download, Leaf, MapPin, MessageCircle, Pause, Play } from "lucide-react"
+import { ArrowRight, Bike, ChefHat, ChevronLeft, ChevronRight, Download, Leaf, MapPin, MessageCircle, Pause, Play, ShieldCheck } from "lucide-react"
 import { Fragment, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type TouchEvent } from "react"
 import { Link } from "react-router-dom"
 import { Money } from "@/components/shared/Money"
@@ -153,11 +153,21 @@ export function Hero({ slug, name, tagline, logoUrl, fmt, branches, branch, dish
                 ? (copy?.heroIntro ?? "Order for delivery or pickup from the branch nearest you. Choose your dishes and extras, then follow your order live from our kitchen to your door.")
                 : (copy?.heroIntroNoBranches ?? "Order for delivery or pickup. Choose your dishes and extras, then follow your order live from our kitchen to your door.")}
             </p>
-            {copy?.promise ? (
-              <p className="flex items-center gap-2.5 text-base font-semibold text-primary dark:text-mint" data-cy="hero-promise">
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground dark:bg-accent dark:text-accent-foreground"><Leaf className="size-4" /></span>
-                {copy.promise}
-              </p>
+            {copy?.promise || copy?.certification ? (
+              <div className="space-y-2.5 text-base font-semibold text-primary dark:text-mint">
+                {copy.promise ? (
+                  <p className="flex items-center gap-2.5" data-cy="hero-promise">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground dark:bg-accent dark:text-accent-foreground"><Leaf className="size-4" /></span>
+                    {copy.promise}
+                  </p>
+                ) : null}
+                {copy.certification ? (
+                  <p className="flex items-center gap-2.5" data-cy="hero-certified">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground dark:bg-accent dark:text-accent-foreground"><ShieldCheck className="size-4" /></span>
+                    {copy.certification}
+                  </p>
+                ) : null}
+              </div>
             ) : null}
             <div className="flex flex-wrap gap-3">
               <Button variant="accent" size="lg" className="btn-shine h-14 rounded-full px-8 text-base shadow-[0_10px_40px_-10px_var(--accent)] transition hover:-translate-y-0.5" asChild data-cy="hero-order">

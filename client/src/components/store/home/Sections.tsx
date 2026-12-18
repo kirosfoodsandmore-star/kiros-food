@@ -139,7 +139,7 @@ export function CategoryTiles({ slug, categories }: { slug: string; categories: 
   const [ref] = useReveal<HTMLDivElement>()
   return (
     <section data-cy="category-tiles">
-      <SectionHeading eyebrow="On the menu" title="Browse by category" action={<Button variant="outline" className="rounded-full" asChild><Link to={`/${slug}/menu`}>Full menu <ArrowRight /></Link></Button>} />
+      <SectionHeading eyebrow="On the menu" title="Order by category" action={<Button variant="outline" className="rounded-full" asChild><Link to={`/${slug}/menu`}>Full menu <ArrowRight /></Link></Button>} />
       <div ref={ref} className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {categories.map((c, i) => (
           <Link key={c.id} to={`/${slug}/menu#cat-${c.id}`} className="reveal group relative isolate flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-3xl p-4 text-white shadow-sm transition duration-500 hover:-translate-y-1 hover:shadow-xl sm:aspect-[5/6] sm:p-5" style={stagger(i)} data-cy={`category-tile-${c.id}`}>

@@ -31,6 +31,8 @@ export function StoreFooter() {
   const { branchId, open } = useStoreSession()
   const { data: branches } = useStoreBranches(slug)
   const extras = storefrontExtras(slug)
+  // The banner's words are per restaurant; any other restaurant gets the generic grocery wording.
+  const cta = extras.home?.footerCta ?? { lead: "Stocking up?", highlight: "Let's get it to you.", text: "Fresh produce and groceries are a few taps away." }
   const legalLinks = storeLegalLinks(slug)
   // The item page has a fixed add-to-bag bar on phones; keep the footer's last row clear of it.
   const onItemPage = Boolean(useMatch("/:slug/item/:itemId"))
@@ -63,10 +65,11 @@ export function StoreFooter() {
             <Apple className="animate-float absolute bottom-[-2rem] right-44 hidden size-32 -rotate-12 text-white/10 [animation-delay:-3s] md:block" strokeWidth={1} />
           </div>
           <h2 className="max-w-xl font-display text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl">
-            Stocking up? <span className="animate-gradient-pan bg-gradient-to-r from-accent via-mint to-accent bg-clip-text text-transparent">Let's get it to you.</span>
+            {cta.lead} <span className="animate-gradient-pan bg-gradient-to-r from-accent via-mint to-accent bg-clip-text text-transparent">{cta.highlight}</span>
           </h2>
-          <p className="mt-4 max-w-md text-ink-foreground/75">
-            {!showBranches ? "Fresh produce and groceries are a few taps away." : branch ? <>Fresh produce and groceries are a few taps away at <b className="font-semibold text-ink-foreground">{branch.name}</b>.</> : "Fresh produce and groceries are a few taps away. Pick the branch nearest you to get started."}
+          <p className="mt-4 max-w-md text-ink-foreground/75" data-cy="footer-cta-text">
+            {cta.text}
+            {!showBranches ? null : branch ? <> Ordering from <b className="font-semibold text-ink-foreground">{branch.name}</b>.</> : " Pick the branch nearest you to get started."}
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button variant="accent" size="lg" className="btn-shine h-12 rounded-full px-7" asChild data-cy="footer-order">

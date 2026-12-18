@@ -14,10 +14,17 @@ export interface FooterLink {
 }
 
 export interface AboutContent {
+  /** The page's headline: plain words, then the part shown in the green highlight. */
+  headline: { lead: string; highlight: string }
+  /** A certification or award shown as a badge under the headline. */
+  badge?: string
+  /** The heading above the story. */
   heading: string
   paragraphs: string[]
   quote: string
-  reasons: Array<{ title: string; text: string; icon: "fresh" | "farm" | "quality" | "delivery" }>
+  reasons: Array<{ title: string; text: string; icon: "natural" | "fresh" | "farm" | "quality" | "certified" | "delivery" }>
+  /** The line under "Get in touch" at the bottom of the page. */
+  contactIntro?: string
 }
 
 /** Home-page copy. Each field falls back to generic restaurant wording when left out. */
@@ -26,6 +33,10 @@ export interface HomeContent {
   businessName?: string
   /** A one-line promise about the product, shown with the hero buttons and in the footer. */
   promise?: string
+  /** A certification, shown under the promise in the hero. */
+  certification?: string
+  /** The banner above the footer: headline (plain words, then the green highlight) and the line under it. When a branch is picked, "Ordering from <branch>." follows the line. */
+  footerCta?: { lead: string; highlight: string; text: string }
   /** The paragraph under the hero headline. */
   heroIntro?: string
   /** The same paragraph without any mention of branches; used while Settings → "Show branches to customers" is off. */
@@ -62,8 +73,11 @@ export interface StorefrontExtras {
   legal?: boolean
 }
 
+/** The client's own statement of their food-safety certification; keep the wording as they gave it. */
+const KIROS_CERTIFICATION = "ISO 22000:2018 & HACCP Certified"
+
 /** The paragraph under the hero headline (the client's own wording). */
-const KIROS_HERO_INTRO = "Your number-one juice bar for fresh, natural juices, smoothies, yogurt, healthy salads, and premium-quality organic farm products."
+const KIROS_HERO_INTRO = "Your number one juice and salad bar for fresh, natural juices, smoothies, yogurt, chia pudding, and healthy salads from premium quality organic farm products."
 
 // From "KIROS FAQ Content.docx" (copied from kiros.ng). Sunday is written "12:30am" on the website, which the
 // document flags as a probable typo; it is shown as 12:30pm here.
@@ -74,7 +88,9 @@ const KIROS_FOODS: StorefrontExtras = {
   // salad), fruit salads, shawarma, wraps and sandwiches, smoothies, parfait, overnight oats and chia pudding, and juices.
   home: {
     businessName: "Kiros Juice and Salad Bar",
-    promise: "100% natural and no additives",
+    promise: "100% Natural and No Additives",
+    certification: `Kiros Foods is ${KIROS_CERTIFICATION}`,
+    footerCta: { lead: "Come tasty and", highlight: "leave refreshed", text: "Fresh juices, smoothies, salads and organic farm produce. 100% Natural and No Additives." },
     // Says nothing about branches, so the same line serves while Settings → "Show branches to customers" is off.
     heroIntro: KIROS_HERO_INTRO,
     heroIntroNoBranches: KIROS_HERO_INTRO,
@@ -88,23 +104,26 @@ const KIROS_FOODS: StorefrontExtras = {
   // The footer's YouTube icon on kiros.ng points at a placeholder; this is the channel the Contact Us page uses.
   socialLinks: { youtube: "https://youtube.com/kirosfarmshop" },
   about: {
-    heading: "Welcome to Kiros Foods!",
+    headline: { lead: "Fresh and natural,", highlight: "made for you." },
+    badge: KIROS_CERTIFICATION,
+    heading: "Welcome to Kiros Juice and Salad Bar",
     paragraphs: [
-      "Kiros Foods, located in Nigeria, is a retail outlet that usually sells produce directly from our farms. We resell related goods such as locally produced groceries, foods, drinks and delicatessen products.",
-      "We offer direct sales to our consumers, and we allow other merchants to retain a larger portion of the resulting products than they can obtain by selling to a wholesaler or larger reseller.",
-      "Our shops sell higher-margin premium goods such as organic produce of known local provenance, in order to differentiate our offerings from those in supermarkets.",
-      "Our kitchen turns that produce into food to order: build-your-own and signature salads, fruit salads, smoothies, parfait, overnight oats, chia pudding, natural juice blends, shawarma, wraps and sandwiches.",
+      "Kiros Juice and Salad Bar is your number-one juice bar for fresh, natural juices, smoothies, yogurt and healthy salads. Everything we make is 100% Natural and No Additives.",
+      "Alongside our kitchen, we sell premium-quality organic farm products, so you can stock up on good food as well as enjoy it today.",
+      "Kiros Foods is ISO 22000:2018 & HACCP certified, so you can order with confidence.",
+      "Order for delivery or pickup, and follow your order live from our kitchen to your door.",
     ],
-    quote: "Fresh and organic farm produce you can trust.",
-    // Written from statements in the FAQ and welcome text. The website's other items (Overall Healthy, Environmental
-    // Safety, Antioxidant Capacity, Good For Arteries) are health/safety claims with no text of their own: add them
-    // here once they can be backed up.
+    quote: "100% Natural and No Additives.",
+    // Written from the client's wording and the FAQ ("we don't store items for more than 24 hours", the delivery team).
+    // The website's other items (Overall Healthy, Environmental Safety, Antioxidant Capacity, Good For Arteries) are
+    // health/safety claims with no text of their own: add them here once they can be backed up.
     reasons: [
+      { title: "100% Natural and No Additives", icon: "natural", text: "That's our promise on every juice, smoothie, yogurt and salad we make." },
       { title: "Always fresh", icon: "fresh", text: "Our products are kept in the best condition to make sure they're always fresh. We don't store items for more than 24 hours." },
-      { title: "Direct from our farms", icon: "farm", text: "Much of what we sell comes straight from our own farms, alongside locally produced groceries, foods and drinks." },
-      { title: "Quality standards", icon: "quality", text: "Every item is properly stored within our storage time and delivered to you in good condition." },
+      { title: "Certified for food safety", icon: "certified", text: "Kiros Foods is ISO 22000:2018 & HACCP certified." },
       { title: "Delivered by our own team", icon: "delivery", text: "Our dedicated delivery team and dispatch riders make sure your order reaches you quickly and accurately." },
     ],
+    contactIntro: "Get in touch today for your fresh juices, smoothies and salads.",
   },
   companyLinks: [
     { label: "Delivery", href: "https://kiros.ng/delivery", external: true },

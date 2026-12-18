@@ -1,4 +1,4 @@
-// About page: hero, welcome story, pull quote, "why choose us" and the shared contact card. Content lives in
+// About page: hero (with a certification badge), welcome story, pull quote, "why choose us" and the shared contact card. Content lives in
 // lib/storefrontExtras (the `about` entry); a restaurant without it has no About page.
 import { ArrowRight, Apple, Carrot, Leaf, ShieldCheck, Sprout, Truck, Wheat, type LucideIcon } from "lucide-react"
 import { useEffect, type CSSProperties } from "react"
@@ -10,7 +10,7 @@ import { useStore } from "@/contexts/StoreContext"
 import { useReveal } from "@/hooks/useMotion"
 import { storefrontExtras } from "@/lib/storefrontExtras"
 
-const ICONS: Record<string, LucideIcon> = { fresh: Leaf, farm: Wheat, quality: ShieldCheck, delivery: Truck }
+const ICONS: Record<string, LucideIcon> = { natural: Leaf, fresh: Sprout, farm: Wheat, quality: ShieldCheck, certified: ShieldCheck, delivery: Truck }
 const stagger = (i: number) => ({ "--i": i }) as CSSProperties
 
 export default function AboutPage() {
@@ -45,8 +45,14 @@ export default function AboutPage() {
             <Link to={`/${slug}`} className="hover:text-ink-foreground">Home</Link> <span aria-hidden>/</span> <span className="text-ink-foreground/90">About us</span>
           </nav>
           <h1 className="mt-5 font-display text-[clamp(2.4rem,7vw,4.5rem)] font-semibold leading-[1.05] tracking-tight text-balance">
-            Fresh from the farm, <span className="animate-gradient-pan bg-gradient-to-r from-accent via-mint to-accent bg-clip-text text-transparent">straight to you.</span>
+            {about.headline.lead} <span className="animate-gradient-pan bg-gradient-to-r from-accent via-mint to-accent bg-clip-text text-transparent">{about.headline.highlight}</span>
           </h1>
+          {about.badge ? (
+            <p className="mt-7 inline-flex items-center gap-2.5 rounded-full border border-white/20 bg-white/10 py-2 pl-3 pr-5 text-sm font-semibold backdrop-blur" data-cy="about-certified">
+              <ShieldCheck className="size-5 text-mint" aria-hidden />
+              {about.badge}
+            </p>
+          ) : null}
         </div>
       </section>
 
@@ -108,7 +114,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <ContactCard title="Get in touch" intro="Get in touch today for your fresh and organic farm produce." />
+      <ContactCard title="Get in touch" intro={about.contactIntro} />
     </div>
   )
 }
