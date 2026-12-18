@@ -26,6 +26,8 @@ export interface StoreProfile {
   defaultBranchId: string | null
   /** False hides every branch picker, name and status on the storefront; everyone is served from the default branch. */
   showBranches: boolean
+  /** Optional Meta Pixel (Facebook Pixel) ID for storefront analytics & conversion tracking. */
+  metaPixelId: string | null
   id: string
   name: string
   slug: string

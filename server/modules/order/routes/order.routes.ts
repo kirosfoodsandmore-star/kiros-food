@@ -32,6 +32,7 @@ storeOrderRouter.get("/orders", customerAuthMiddleware, requireCustomer(), valid
 storeOrderRouter.get("/orders/:id", customerAuthMiddleware, requireCustomer(), validate(storeOrderIdSchema), C.getMine);
 storeOrderRouter.post("/orders/:id/cancel", customerAuthMiddleware, requireCustomer(), validate(storeOrderIdSchema), C.cancelMine);
 storeOrderRouter.post("/orders/:id/reorder", customerAuthMiddleware, requireCustomer(), validate(storeOrderIdSchema), C.reorder);
+storeOrderRouter.post("/orders/:id/payment/paystack", customerAuthMiddleware, requireCustomer(), checkoutRateLimiter, validate(storeOrderIdSchema), C.startPaystack);
 storeOrderRouter.post("/orders/:id/payment/verify", customerAuthMiddleware, requireCustomer(), checkoutRateLimiter, validate(storeOrderIdSchema), C.verifyPayment);
 storeOrderRouter.post("/orders/:id/transfer-claim", customerAuthMiddleware, requireCustomer(), checkoutRateLimiter, uploadDocument("receipt", 10), validate(transferClaimSchema), C.transferClaim);
 

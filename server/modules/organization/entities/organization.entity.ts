@@ -38,6 +38,8 @@ export interface Organization {
   defaultBranchId: string | null;
   /** Show branches to storefront customers (picker, names, hours, branch list). Off = everyone is served from the default branch. */
   showBranches: boolean;
+  /** Optional Meta Pixel (Facebook Pixel) ID (10–20 digits) loaded on the public storefront. */
+  metaPixelId: string | null;
   /** Platform admins can suspend a restaurant: storefront and admin sign-in are refused. */
   isSuspended: boolean;
   createdAt: Date;
@@ -68,6 +70,7 @@ export const OrganizationEntity = new EntitySchema<Organization>({
     notifyCustomersByEmail: boolColumn("notify_customers_by_email", true),
     defaultBranchId: uuidColumn("default_branch_id", true),
     showBranches: boolColumn("show_branches", false),
+    metaPixelId: varchar("meta_pixel_id", 32, true),
     isSuspended: boolColumn("is_suspended", false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

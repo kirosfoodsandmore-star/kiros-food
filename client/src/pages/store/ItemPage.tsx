@@ -1,5 +1,5 @@
 import { ChevronRight, X } from "lucide-react"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 import { Money } from "@/components/shared/Money"
@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useStore } from "@/contexts/StoreContext"
 import { useCart } from "@/hooks/useCart"
 import { useStoreItem } from "@/hooks/useStore"
+import { trackAddToCart, trackViewContent } from "@/lib/metaPixel"
 import { cn } from "@/lib/utils"
 import { useStoreSession } from "@/stores/storeSession"
 import { ItemGallery } from "@/components/store/ItemGallery"
@@ -33,6 +34,13 @@ export default function ItemPage() {
   const [qty, setQty] = useState(1)
   const [note, setNote] = useState("")
   const [showErrors, setShowErrors] = useState(false)
+  const viewedItemIdRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!item || viewedItemIdRef.current === item.id) return
+    viewedItemIdRef.current = item.id
+    trackViewContent({ contentId: item.id, contentName: item.name, valueMinor: item.basePrice, currency: profile.currencyCode })
+  }, [item, profile.currencyCode])
 
   // Preselect: the line being edited. Otherwise customers make every choice themselves (a salad's base and
   // dressing must be picked, not defaulted); only a required single choice with one available option is filled in.
@@ -86,7 +94,17 @@ export default function ItemPage() {
       navigate(`/${slug}/menu`)
     }
     if (editingLine) updateLine.mutate({ lineId: editingLine.id, quantity: qty, note: note || null, selectedOptionIds }, { onSuccess: done, onError: (e) => toast.error(e.message) })
-    else addLine.mutate({ itemId: item.id, quantity: qty, note: note || null, selectedOptionIds }, { onSuccess: done, onError: (e) => toast.error(e.message) })
+    else
+      addLine.mutate(
+        { itemId: item.id, quantity: qty, note: note || null, selectedOptionIds },
+        {
+          onSuccess: () => {
+            trackAddToCart({ contentId: item.id, contentName: item.name, valueMinor: total, currency: profile.currencyCode, quantity: qty })
+            done()
+          },
+          onError: (e) => toast.error(e.message),
+        }
+      )
   }
 
   if (isLoading) {

@@ -46,6 +46,10 @@ export class PaymentRepository {
     return db(tx).getRepository(PaymentEntity).findOne({ where: { orderId }, order: { createdAt: "DESC" } });
   }
 
+  async countForOrder(orderId: string, tx?: Tx): Promise<number> {
+    return db(tx).getRepository(PaymentEntity).count({ where: { orderId } });
+  }
+
   async update(id: string, data: Partial<Payment>, tx?: Tx): Promise<void> {
     await db(tx).getRepository(PaymentEntity).update({ id }, data as Parameters<ReturnType<Tx["getRepository"]>["update"]>[1]);
   }

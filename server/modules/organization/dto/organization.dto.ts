@@ -21,6 +21,7 @@ export interface RestaurantProfileDTO {
   notifyCustomersByEmail: boolean;
   defaultBranchId: string | null;
   showBranches: boolean;
+  metaPixelId: string | null;
   isSuspended: boolean;
   createdAt: Date;
 }
@@ -44,6 +45,8 @@ export interface StorefrontProfileDTO {
   defaultBranchId: string | null;
   /** When false the storefront hides every branch picker, name and status, and serves everyone from the default branch. */
   showBranches: boolean;
+  /** Optional Meta Pixel ID for storefront analytics & conversion tracking. */
+  metaPixelId: string | null;
 }
 
 export interface UpdateRestaurantInput {
@@ -64,4 +67,5 @@ export interface UpdateRestaurantInput {
   notifyCustomersByEmail?: boolean;
   defaultBranchId?: string | null;
   showBranches?: boolean;
+  metaPixelId?: string | null;
 }

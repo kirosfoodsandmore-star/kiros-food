@@ -22,6 +22,7 @@ import { ORDERS_KEY } from "@/hooks/useCustomerOrders"
 import { STORE_KEY, usePaymentMethods, useSlots, useStoreBranches } from "@/hooks/useStore"
 import { useDebounce } from "@/hooks/useDebounce"
 import { StoreEndpoints } from "@/endpoints/store.endpoints"
+import { rememberPendingPurchase, trackInitiateCheckout } from "@/lib/metaPixel"
 import { isE164 } from "@/lib/phone"
 import { email as emailSchema } from "@/lib/validation"
 import { ApiError, unwrap } from "@/transport/http"
@@ -139,7 +140,14 @@ export function CartDrawer() {
         toast.error("Your bag is no longer active — please add your items again")
         return
       }
+      trackInitiateCheckout({
+        contentIds: cart.lines.map((l) => l.itemId),
+        numItems: cart.itemCount,
+        valueMinor: cart.total,
+        currency: profile.currencyCode,
+      })
       const result = unwrap(await StoreEndpoints.checkout(slug, liveToken, { cartId: liveCartId, paymentMethod: chosen, name, email }))
+      rememberPendingPurchase(result.order.id)
       reset()
       close()
       // So the new order shows up in the bar under the header straight away.

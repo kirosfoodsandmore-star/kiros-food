@@ -6,6 +6,8 @@ export interface RestaurantProfile {
   defaultBranchId: string | null
   /** Show branches to storefront customers; off = everyone is served from the default branch. */
   showBranches: boolean
+  /** Optional Meta Pixel (Facebook Pixel) ID loaded on the public storefront. */
+  metaPixelId: string | null
   id: string
   name: string
   slug: string

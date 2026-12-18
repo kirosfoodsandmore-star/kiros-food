@@ -40,6 +40,7 @@ export class OrderController {
   static getMine = handle("Order fetched", (req) => svc().getMine(customerOf(req), input(req, storeOrderIdSchema).params.id));
   static cancelMine = handle("Order cancelled", (req) => svc().cancelMine(customerOf(req), input(req, storeOrderIdSchema).params.id));
   static reorder = handle("Bag ready", (req) => CheckoutService.Instance.reorder(customerOf(req), input(req, storeOrderIdSchema).params.id), 201);
+  static startPaystack = handle("Payment ready", (req) => CheckoutService.Instance.resumePaystack(customerOf(req), input(req, storeOrderIdSchema).params.id));
   static verifyPayment = handle("Payment checked", (req) => PaymentService.Instance.verifyPaystack(customerOf(req), input(req, storeOrderIdSchema).params.id));
   static transferClaim = handle("Thanks — we will confirm your transfer shortly", (req) => {
     const { params, body } = input(req, transferClaimSchema);

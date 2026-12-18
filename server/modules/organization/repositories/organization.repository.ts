@@ -23,6 +23,7 @@ const PROFILE_FIELDS: Array<keyof Organization> = [
   "notifyCustomersByEmail",
   "defaultBranchId",
   "showBranches",
+  "metaPixelId",
   "isSuspended",
   "createdAt",
 ];
@@ -67,6 +68,7 @@ export class OrganizationRepository {
       timezone: org.timezone,
       defaultBranchId: org.defaultBranchId,
       showBranches: org.showBranches,
+      metaPixelId: org.metaPixelId,
       isSuspended: org.isSuspended,
     };
   }

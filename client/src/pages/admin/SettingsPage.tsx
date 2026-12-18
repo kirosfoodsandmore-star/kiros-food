@@ -49,7 +49,7 @@ const AUTO_BRANCH = "auto"
 
 type BrandForm = {
   name: string; slug: string; tagline: string; phone: string; email: string; address: string; currencyCode: string; currencySymbol: string; currencyDecimals: number; timezone: string; orderPrefix: string
-  notifyStaffNewOrders: boolean; notifyCustomersByEmail: boolean; defaultBranchId: string; showBranches: boolean; instagram: string; facebook: string; tiktok: string; whatsapp: string
+  notifyStaffNewOrders: boolean; notifyCustomersByEmail: boolean; defaultBranchId: string; showBranches: boolean; metaPixelId: string; instagram: string; facebook: string; tiktok: string; whatsapp: string
 }
 
 function BrandSettings() {
@@ -60,15 +60,15 @@ function BrandSettings() {
   const { data: branches } = useBranches()
   const [form, setForm] = useState<BrandForm | null>(null)
   useEffect(() => {
-    if (r) setForm({ name: r.name, slug: r.slug, tagline: r.tagline ?? "", phone: r.phone ?? "", email: r.email ?? "", address: r.address ?? "", currencyCode: r.currencyCode, currencySymbol: r.currencySymbol, currencyDecimals: r.currencyDecimals, timezone: r.timezone, orderPrefix: r.orderPrefix, notifyStaffNewOrders: r.notifyStaffNewOrders, notifyCustomersByEmail: r.notifyCustomersByEmail, defaultBranchId: r.defaultBranchId ?? AUTO_BRANCH, showBranches: r.showBranches, instagram: r.socialLinks?.instagram ?? "", facebook: r.socialLinks?.facebook ?? "", tiktok: r.socialLinks?.tiktok ?? "", whatsapp: r.socialLinks?.whatsapp ?? "" })
+    if (r) setForm({ name: r.name, slug: r.slug, tagline: r.tagline ?? "", phone: r.phone ?? "", email: r.email ?? "", address: r.address ?? "", currencyCode: r.currencyCode, currencySymbol: r.currencySymbol, currencyDecimals: r.currencyDecimals, timezone: r.timezone, orderPrefix: r.orderPrefix, notifyStaffNewOrders: r.notifyStaffNewOrders, notifyCustomersByEmail: r.notifyCustomersByEmail, defaultBranchId: r.defaultBranchId ?? AUTO_BRANCH, showBranches: r.showBranches, metaPixelId: r.metaPixelId ?? "", instagram: r.socialLinks?.instagram ?? "", facebook: r.socialLinks?.facebook ?? "", tiktok: r.socialLinks?.tiktok ?? "", whatsapp: r.socialLinks?.whatsapp ?? "" })
   }, [r])
   // Picking a currency also fills in its usual symbol (still editable). Stable callbacks keep the big pickers from re-rendering.
   const pickCurrency = useCallback((code: string) => setForm((f) => (f ? { ...f, currencyCode: code, currencySymbol: currencySymbolFor(code) } : f)), [])
   const pickTimezone = useCallback((timezone: string) => setForm((f) => (f ? { ...f, timezone } : f)), [])
   if (!r || !form) return null
   const save = () => {
-    const { instagram, facebook, tiktok, whatsapp, defaultBranchId, ...rest } = form
-    m.update.mutate({ ...rest, defaultBranchId: defaultBranchId === AUTO_BRANCH ? null : defaultBranchId, tagline: rest.tagline || null, phone: rest.phone || null, email: rest.email || null, address: rest.address || null, socialLinks: { instagram: instagram || null, facebook: facebook || null, tiktok: tiktok || null, whatsapp: whatsapp || null } }, { onSuccess: () => toast.success("Settings saved"), onError: (e) => toast.error(e.message) })
+    const { instagram, facebook, tiktok, whatsapp, defaultBranchId, metaPixelId, ...rest } = form
+    m.update.mutate({ ...rest, defaultBranchId: defaultBranchId === AUTO_BRANCH ? null : defaultBranchId, metaPixelId: metaPixelId.trim() || null, tagline: rest.tagline || null, phone: rest.phone || null, email: rest.email || null, address: rest.address || null, socialLinks: { instagram: instagram || null, facebook: facebook || null, tiktok: tiktok || null, whatsapp: whatsapp || null } }, { onSuccess: () => toast.success("Settings saved"), onError: (e) => toast.error(e.message) })
   }
   const text = (k: keyof BrandForm) => ({ value: String(form[k]), onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value }), disabled: !manage })
   return (
@@ -123,6 +123,17 @@ function BrandSettings() {
             <Field label="Facebook"><Input {...text("facebook")} placeholder="https://facebook.com/…" /></Field>
             <Field label="TikTok"><Input {...text("tiktok")} /></Field>
             <Field label="WhatsApp number"><Input {...text("whatsapp")} placeholder="+234…" /></Field>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Meta Pixel</CardTitle>
+            <CardDescription>Connect your storefront to Meta (Facebook & Instagram) Ads to track page views, items viewed, bag actions, leads and purchases.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Field label="Meta Pixel ID" hint="The 15–16 digit numeric ID from Meta Events Manager. Leave blank to disable.">
+              <Input {...text("metaPixelId")} inputMode="numeric" placeholder="123456789012345" maxLength={20} data-cy="settings-meta-pixel" />
+            </Field>
           </CardContent>
         </Card>
       </div>

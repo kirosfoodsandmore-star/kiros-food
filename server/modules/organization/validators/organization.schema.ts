@@ -34,6 +34,7 @@ export const updateRestaurantSchema = z.object({
       notifyCustomersByEmail: z.boolean(),
       defaultBranchId: z.string().uuid().nullable(),
       showBranches: z.boolean(),
+      metaPixelId: z.string().trim().regex(/^\d{10,20}$/, "Enter a numeric Meta Pixel ID (10–20 digits)").nullable(),
     })
     .partial()
     .refine((b) => Object.keys(b).length > 0, "Nothing to update"),

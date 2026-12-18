@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from "react"
 import { StoreEndpoints } from "@/endpoints/store.endpoints"
 import { firebaseSignOut } from "@/lib/firebase"
+import { trackCompleteRegistration } from "@/lib/metaPixel"
 import { disablePush } from "@/lib/push"
 import { disconnectSocket } from "@/lib/socket"
 import { tokenStorage } from "@/lib/storage"
@@ -61,6 +62,7 @@ export function CustomerProvider({ slug, children }: { slug: string; children: R
   const signInWithIdToken = useCallback(
     async (idToken: string, extra: { name?: string; phone?: string } = {}) => {
       const result = unwrap(await StoreEndpoints.firebaseSignIn(slug, { idToken, ...extra }))
+      trackCompleteRegistration("firebase")
       tokenStorage.set("customer", result.tokens.accessToken, result.tokens.refreshToken)
       qc.setQueryData([CUSTOMER_KEY, slug], { customer: result.customer, addresses: result.addresses })
       // Attach any guest cart to the account on the next cart call.
@@ -86,6 +88,7 @@ export function CustomerProvider({ slug, children }: { slug: string; children: R
   const verifyEmailCode = useCallback(
     async (email: string, code: string, name?: string) => {
       const result = unwrap(await StoreEndpoints.emailVerify(slug, { email, code, ...(name ? { name } : {}) }))
+      trackCompleteRegistration("email")
       tokenStorage.set("customer", result.tokens.accessToken, result.tokens.refreshToken)
       qc.setQueryData([CUSTOMER_KEY, slug], { customer: result.customer, addresses: result.addresses })
       // The live socket still belongs to the old (guest) record; reconnect as the account, and refetch what changed hands.

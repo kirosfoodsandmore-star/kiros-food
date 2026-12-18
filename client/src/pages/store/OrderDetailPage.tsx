@@ -23,6 +23,7 @@ import { useStore } from "@/contexts/StoreContext"
 import { useMyOrder, useOrderActions } from "@/hooks/useCustomerOrders"
 import { usePaymentMethods } from "@/hooks/useStore"
 import { ORDER_STATUS_LABELS } from "@/lib/enums"
+import { rememberPendingPurchase, trackPurchaseIfPending } from "@/lib/metaPixel"
 import { cn } from "@/lib/utils"
 import { useStoreSession } from "@/stores/storeSession"
 import type { OrderEvent } from "@/types/store.types"
@@ -33,13 +34,13 @@ const LINES_SHOWN_ON_PHONE = 3
 const MAX_RECEIPT_MB = 10
 
 export default function OrderDetailPage() {
-  const { slug, fmt } = useStore()
+  const { slug, fmt, profile } = useStore()
   const { id } = useParams()
   const navigate = useNavigate()
   const { checking, isSignedIn } = useCustomer()
   const open = useStoreSession((s) => s.open)
   const { data: order, isLoading, error, refetch } = useMyOrder(slug, id, isSignedIn)
-  const { cancel, claimTransfer, reorder } = useOrderActions(slug)
+  const { cancel, startPaystack, claimTransfer, reorder } = useOrderActions(slug)
   const { data: methods } = usePaymentMethods(slug, order?.branchId ?? null, order?.paymentMethod === "transfer")
   // Receipt: chosen on this page before "I have paid" (fileRef), or added afterwards once the claim is in (lateFileRef).
   const fileRef = useRef<HTMLInputElement>(null)
@@ -52,6 +53,17 @@ export default function OrderDetailPage() {
   const [chatOpen, setChatOpen] = useState(false)
 
   const payment = order?.payment
+  useEffect(() => {
+    if (!order) return
+    if (!order.paidAt && order.status !== "awaiting_confirmation") return
+    trackPurchaseIfPending({
+      orderId: order.id,
+      valueMinor: order.total,
+      currency: profile.currencyCode,
+      contentIds: order.lines.map((l) => l.itemId).filter((x): x is string => Boolean(x)),
+      numItems: order.lines.reduce((n, l) => n + l.quantity, 0),
+    })
+  }, [order, profile.currencyCode])
   useEffect(() => {
     if (!receipt || !receipt.type.startsWith("image/")) return setReceiptPreview(null)
     const url = URL.createObjectURL(receipt)
@@ -147,12 +159,32 @@ export default function OrderDetailPage() {
             </Card>
           ) : null}
 
-          {order.status === "pending_payment" && order.paymentMethod === "paystack" && payment?.authorizationUrl ? (
+          {order.status === "pending_payment" && order.paymentMethod === "paystack" ? (
             <Card className="border-warning/50" data-cy="paystack-pending">
               <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm sm:p-5">
-                <p>Your payment hasn't come through yet.</p>
+                <div className="space-y-0.5">
+                  <p className="font-medium">Complete your payment</p>
+                  <p className="text-muted-foreground">
+                    Pay <Money value={order.total} fmt={fmt} className="font-medium text-foreground" /> with Paystack to send your order to the kitchen.{remaining && remaining !== "expired" ? <> Time left: <span className="font-mono font-semibold text-foreground">{remaining}</span></> : null}
+                  </p>
+                </div>
                 <div className="flex gap-2">
-                  <Button variant="accent" asChild><a href={payment.authorizationUrl}>Pay now</a></Button>
+                  <Button
+                    variant="accent"
+                    loading={startPaystack.isPending}
+                    onClick={() =>
+                      startPaystack.mutate(order.id, {
+                        onSuccess: (res) => {
+                          rememberPendingPurchase(order.id)
+                          window.location.assign(res.authorizationUrl)
+                        },
+                        onError: (err) => toast.error(err.message),
+                      })
+                    }
+                    data-cy="paystack-pay-now"
+                  >
+                    Pay now
+                  </Button>
                   <Button variant="ghost" className="text-destructive" onClick={() => setCancelOpen(true)} data-cy="cancel-order">Cancel</Button>
                 </div>
               </CardContent>

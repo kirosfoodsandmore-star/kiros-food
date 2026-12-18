@@ -1,7 +1,7 @@
 // Storefront shell: resolves the restaurant by slug, provides store + customer contexts, renders the
 // header, overlays and footer. The branch picker opens once on arrival when no branch is stored.
 import { Suspense, useEffect, useMemo } from "react"
-import { Outlet, useParams } from "react-router-dom"
+import { Outlet, useLocation, useParams } from "react-router-dom"
 import { toast } from "sonner"
 import { PageLoader } from "@/components/shared/PageLoader"
 import { ErrorState } from "@/components/shared/States"
@@ -10,6 +10,7 @@ import { StoreProvider, useStore, useStoreProfile } from "@/contexts/StoreContex
 import { useReplyToast } from "@/hooks/useReplyToast"
 import { useStoreBranches } from "@/hooks/useStore"
 import { pickDefaultBranch } from "@/lib/defaultBranch"
+import { initMetaPixel, resolveMetaPixelId, trackPageView } from "@/lib/metaPixel"
 import { storefrontExtras } from "@/lib/storefrontExtras"
 import { useStoreSession } from "@/stores/storeSession"
 import { ActiveOrderBar } from "./ActiveOrderBar"
@@ -48,8 +49,15 @@ export default function StoreLayout() {
 
 function StoreShell() {
   const { slug, profile } = useStore()
+  const location = useLocation()
   const { branchId, open, setBranch, clearCart, slug: sessionSlug } = useStoreSession()
   const { data: branches } = useStoreBranches(slug)
+  // Load Meta Pixel (per-restaurant setting or VITE_META_PIXEL_ID) and fire PageView on SPA route changes.
+  const metaPixelId = resolveMetaPixelId(profile.metaPixelId)
+  useEffect(() => {
+    if (!metaPixelId) return
+    if (initMetaPixel(metaPixelId)) trackPageView(`${location.pathname}${location.search}`)
+  }, [metaPixelId, location.pathname, location.search])
   // A reply from the branch pops up wherever the signed-in customer is on the site.
   useReplyToast()
   const showBranches = profile.showBranches

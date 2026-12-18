@@ -165,19 +165,14 @@ export class CheckoutService {
     });
 
     if (data.paymentMethod === "paystack") {
-      const baseCallback = env.paystack.callbackUrl
-        ? env.paystack.callbackUrl.includes("/checkout/return")
-          ? env.paystack.callbackUrl
-          : `${env.paystack.callbackUrl}/${org.slug}/checkout/return`
-        : `${env.storefrontUrl}/${org.slug}/checkout/return`;
       let init;
       try {
         init = await paystackClient.initialize(paystackSecret!, {
-          email: email ?? `${phone.replace(/\D/g, "")}@customers.kiros.app`,
+          email: (email && email.trim()) || `${phone.replace(/\D/g, "")}@customers.kiros.app`,
           amount: view.total,
           reference: payment.reference,
           currency: org.currencyCode,
-          callbackUrl: `${baseCallback}?order=${order.id}&ref=${encodeURIComponent(payment.reference)}`,
+          callbackUrl: this.paystackCallbackUrl(org.slug, order.id, payment.reference),
           metadata: { orderId: order.id, orderNumber: order.number, organizationId: org.id, branchId: order.branchId },
         });
       } catch (err) {
@@ -208,6 +203,66 @@ export class CheckoutService {
         deadline: expiresAt.toISOString(),
       },
     };
+  }
+
+  private paystackCallbackUrl(orgSlug: string, orderId: string, reference: string): string {
+    const base = env.paystack.callbackUrl
+      ? env.paystack.callbackUrl.includes("/checkout/return")
+        ? env.paystack.callbackUrl
+        : `${env.paystack.callbackUrl}/${orgSlug}/checkout/return`
+      : `${env.storefrontUrl}/${orgSlug}/checkout/return`;
+    return `${base}?order=${orderId}&ref=${encodeURIComponent(reference)}`;
+  }
+
+  /** Start (or retry) Paystack checkout for an unpaid Paystack order with a fresh reference. */
+  async resumePaystack(customer: CustomerActor, orderId: string): Promise<{ authorizationUrl: string; reference: string }> {
+    const order = await this.orders.findById(customer.organizationId, orderId);
+    if (!order || order.customerId !== customer.id) throw AppError.notFound("Order not found");
+    if (order.status !== "pending_payment") throw AppError.conflict("This order is no longer awaiting payment");
+    if (order.paymentMethod !== "paystack") throw AppError.badRequest("This order is not a Paystack order");
+    const org = await this.organizations.findById(customer.organizationId);
+    if (!org) throw AppError.notFound("Restaurant not found");
+    const secret = await this.paymentSettings.paystackSecret(customer.organizationId);
+    const attempt = (await this.payments.countForOrder(order.id)) + 1;
+    const reference = paymentReference(order.number, attempt);
+    const email = (order.customerEmail && order.customerEmail.trim()) || `${order.customerPhone.replace(/\D/g, "")}@customers.kiros.app`;
+    const init = await paystackClient.initialize(secret, {
+      email,
+      amount: order.total,
+      reference,
+      currency: org.currencyCode,
+      callbackUrl: this.paystackCallbackUrl(org.slug, order.id, reference),
+      metadata: { orderId: order.id, orderNumber: order.number, organizationId: org.id, branchId: order.branchId },
+    });
+    const expiresAt = new Date(Date.now() + PAYSTACK_PENDING_TTL_MINUTES * 60_000);
+    await this.payments.create({
+      organizationId: customer.organizationId,
+      orderId: order.id,
+      method: "paystack",
+      amount: order.total,
+      currency: org.currencyCode,
+      reference,
+      status: "pending",
+      authorizationUrl: init.authorizationUrl,
+      channel: null,
+      proofUrl: null,
+      proofPublicId: null,
+      claimNote: null,
+      claimedAt: null,
+      expiresAt,
+      paidAt: null,
+      confirmedById: null,
+      confirmedAt: null,
+      rejectedById: null,
+      rejectedAt: null,
+      rejectReason: null,
+      refundedAt: null,
+      refundAmount: null,
+      refundReference: null,
+      providerPayload: null,
+    });
+    await this.orders.update(order.id, { expiresAt });
+    return { authorizationUrl: init.authorizationUrl, reference };
   }
 
   /** Reorder: a new cart from a past order's lines. */

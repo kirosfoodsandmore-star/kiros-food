@@ -15,6 +15,7 @@ import { useCustomer } from "@/contexts/CustomerContext"
 import { useStore } from "@/contexts/StoreContext"
 import { StoreEndpoints } from "@/endpoints/store.endpoints"
 import { useReveal } from "@/hooks/useMotion"
+import { trackLead } from "@/lib/metaPixel"
 import { storefrontExtras } from "@/lib/storefrontExtras"
 import { formatPhone } from "@/lib/utils"
 import { email } from "@/lib/validation"
@@ -75,6 +76,7 @@ export default function ContactPage() {
     setFailure(null)
     try {
       unwrap(await StoreEndpoints.contact(slug, { name: data.name, email: data.email, phone: data.phone || null, message: data.message, website: data.website || undefined }))
+      trackLead("Contact form")
       setSent(data.email)
       reset({ name: "", email: "", phone: "", message: "", website: "" })
     } catch (err) {
