@@ -168,7 +168,8 @@ export const env = {
   firebase: firebaseConfig(),
   email: emailConfig(),
   paystack: {
-    callbackUrl: read("PAYSTACK_CALLBACK_URL", `${storefrontUrl}/checkout/return`).replace(/\/+$/, ""),
+    /** Optional override; defaults at checkout time to `${storefrontUrl}/${org.slug}/checkout/return`. */
+    callbackUrl: read("PAYSTACK_CALLBACK_URL").replace(/\/+$/, ""),
   },
   /**
    * Public "Create your restaurant" sign-up. Off by default: a deployment that serves one restaurant should not let

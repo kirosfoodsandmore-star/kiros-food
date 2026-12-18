@@ -3,6 +3,7 @@
 // and build a cart while attaching the customer when a valid token is present.
 import type { NextFunction, Request, Response } from "express";
 import { resolveCustomer } from "../../modules/customer/services/customerResolver";
+import { OrganizationService } from "../../modules/organization/services/organization.service";
 import { AppError } from "../errors/AppError";
 import { verifyCustomerToken } from "../utils/jwt";
 
@@ -24,6 +25,14 @@ async function attach(req: Request, strict: boolean): Promise<void> {
   if (!customer) {
     if (strict) throw AppError.unauthorised("Your account is blocked or no longer exists");
     return;
+  }
+  const slug = typeof req.params?.slug === "string" ? req.params.slug : null;
+  if (slug) {
+    const store = await OrganizationService.Instance.resolveStore(slug);
+    if (customer.organizationId !== store.id) {
+      if (strict) throw AppError.unauthorised("Sign in to continue");
+      return;
+    }
   }
   req.customer = { ...customer, ip: req.ip };
 }

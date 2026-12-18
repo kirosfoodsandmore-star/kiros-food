@@ -52,6 +52,11 @@ export class OrderRepository {
     await db(tx).getRepository(OrderEntity).update({ id }, data);
   }
 
+  /** Used only to clean up a brand-new unpaid order when external payment initialisation fails. */
+  async delete(organizationId: string, id: string): Promise<void> {
+    await db().getRepository(OrderEntity).delete({ id, organizationId });
+  }
+
   // A rider's answer. Each is one conditional UPDATE, so it can't race with the timeout or a manager's change.
 
   /** Accept: only while the order is still this rider's and waiting for an answer. */

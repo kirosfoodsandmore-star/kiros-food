@@ -62,14 +62,18 @@ export class CheckoutService {
 
     const window = data.paymentMethod === "transfer" ? (transferWindowMinutes || DEFAULT_TRANSFER_WINDOW_MINUTES) : PAYSTACK_PENDING_TTL_MINUTES;
     const expiresAt = new Date(Date.now() + window * 60_000);
+    // Fail fast before creating an order or touching the cart if Paystack is misconfigured.
+    const paystackSecret = data.paymentMethod === "paystack" ? await this.paymentSettings.paystackSecret(customer.organizationId) : null;
 
-    const { order, payment } = await inTransaction(async (tx) => {
+    const { order, payment, redeemedPromoId } = await inTransaction(async (tx) => {
       const sequence = await this.organizations.nextCounter(customer.organizationId, "order", tx);
       const number = formatOrderNumber(org.orderPrefix, sequence);
-      if (cart.promoCode && view.promo.applied && !(await this.promos.findByCode(customer.organizationId, cart.promoCode, tx))) throw AppError.unprocessable("Promo code is no longer valid");
+      let redeemedPromoId: string | null = null;
       if (cart.promoCode && view.promo.applied) {
         const promo = await this.promos.findByCode(customer.organizationId, cart.promoCode, tx);
-        if (!promo || !(await this.promos.redeem(promo.id, tx))) throw AppError.unprocessable("This promo code has just been fully used");
+        if (!promo) throw AppError.unprocessable("Promo code is no longer valid");
+        if (!(await this.promos.redeem(promo.id, tx))) throw AppError.unprocessable("This promo code has just been fully used");
+        redeemedPromoId = promo.id;
       }
       const order = await this.orders.create(
         {
@@ -157,27 +161,41 @@ export class CheckoutService {
         tx
       );
       await this.customers.update(customer.organizationId, customer.id, { ...(name && !customerRow?.name ? { name } : {}), ...(email && !customerRow?.email ? { email } : {}), ...(!customerRow?.phone && phoneIsFree ? { phone } : {}) }, tx);
-      return { order, payment };
+      return { order, payment, redeemedPromoId };
     });
-    await this.carts.discard(cart.id);
-    domainEvents.emit("order.created", { organizationId: customer.organizationId, orderId: order.id });
 
     if (data.paymentMethod === "paystack") {
-      const secret = await this.paymentSettings.paystackSecret(customer.organizationId);
-      const init = await paystackClient.initialize(secret, {
-        email: email ?? `${phone.replace(/\D/g, "")}@customers.kiros.app`,
-        amount: view.total,
-        reference: payment.reference,
-        currency: org.currencyCode,
-        callbackUrl: `${env.paystack.callbackUrl}?order=${order.id}&ref=${encodeURIComponent(payment.reference)}`,
-        metadata: { orderId: order.id, orderNumber: order.number, organizationId: org.id, branchId: order.branchId },
-      });
+      const baseCallback = env.paystack.callbackUrl
+        ? env.paystack.callbackUrl.includes("/checkout/return")
+          ? env.paystack.callbackUrl
+          : `${env.paystack.callbackUrl}/${org.slug}/checkout/return`
+        : `${env.storefrontUrl}/${org.slug}/checkout/return`;
+      let init;
+      try {
+        init = await paystackClient.initialize(paystackSecret!, {
+          email: email ?? `${phone.replace(/\D/g, "")}@customers.kiros.app`,
+          amount: view.total,
+          reference: payment.reference,
+          currency: org.currencyCode,
+          callbackUrl: `${baseCallback}?order=${order.id}&ref=${encodeURIComponent(payment.reference)}`,
+          metadata: { orderId: order.id, orderNumber: order.number, organizationId: org.id, branchId: order.branchId },
+        });
+      } catch (err) {
+        // Keep the cart intact so the customer can retry (or switch to bank transfer) without "Cart not found".
+        await this.orders.delete(customer.organizationId, order.id).catch((cleanupErr) => console.error("[checkout] failed to clean up unpaid order", order.id, cleanupErr));
+        if (redeemedPromoId) await this.promos.unredeem(redeemedPromoId).catch((cleanupErr) => console.error("[checkout] failed to restore promo", redeemedPromoId, cleanupErr));
+        throw err;
+      }
       await this.payments.update(payment.id, { authorizationUrl: init.authorizationUrl });
+      await this.carts.discard(cart.id);
+      domainEvents.emit("order.created", { organizationId: customer.organizationId, orderId: order.id });
       return {
         order: await this.orderService.detail(customer.organizationId, order.id, { customerId: customer.id }),
         payment: { method: "paystack", authorizationUrl: init.authorizationUrl, reference: payment.reference, publicKey: await this.paymentSettings.paystackPublicKey(org.id) },
       };
     }
+    await this.carts.discard(cart.id);
+    domainEvents.emit("order.created", { organizationId: customer.organizationId, orderId: order.id });
     const terms = await this.paymentSettings.transferTerms(org.id);
     return {
       order: await this.orderService.detail(customer.organizationId, order.id, { customerId: customer.id }),

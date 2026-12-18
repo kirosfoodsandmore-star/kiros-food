@@ -134,7 +134,12 @@ export function CartDrawer() {
         name = guest.customer.name ?? undefined
         email = guest.customer.email ?? undefined
       }
-      const result = unwrap(await StoreEndpoints.checkout(slug, cartToken, { cartId: cart.id, paymentMethod: chosen, name, email }))
+      const { cartToken: liveToken, cartId: liveCartId } = useStoreSession.getState()
+      if (!liveToken || !liveCartId) {
+        toast.error("Your bag is no longer active — please add your items again")
+        return
+      }
+      const result = unwrap(await StoreEndpoints.checkout(slug, liveToken, { cartId: liveCartId, paymentMethod: chosen, name, email }))
       reset()
       close()
       // So the new order shows up in the bar under the header straight away.
@@ -146,6 +151,11 @@ export function CartDrawer() {
       navigate(`/${slug}/orders/${result.order.id}`)
     } catch (err) {
       const e = err as ApiError
+      if (e.statusCode === 404 && e.message.toLowerCase().includes("cart")) {
+        reset()
+        toast.error("Your bag is no longer active — please add your items again")
+        return
+      }
       toast.error(e.message)
       if (e.errors?.length) e.errors.slice(0, 3).forEach((x) => toast.message(x.message))
     } finally {

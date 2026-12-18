@@ -42,6 +42,11 @@ export class PromoRepository {
     return rows.length > 0;
   }
 
+  /** Roll back a redemption when payment initialisation fails before checkout completes. */
+  async unredeem(id: string): Promise<void> {
+    await db().query(`UPDATE promo_codes SET used_count = GREATEST(used_count - 1, 0) WHERE id = $1`, [id]);
+  }
+
   async usesByCustomer(organizationId: string, code: string, customerId: string): Promise<number> {
     const rows: Array<{ n: number }> = await db().query(
       `SELECT COUNT(*)::int AS n FROM orders WHERE organization_id = $1 AND customer_id = $2 AND promo_code = $3 AND status NOT IN ('cancelled')`,
