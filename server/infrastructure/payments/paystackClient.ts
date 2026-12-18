@@ -28,8 +28,18 @@ export interface VerifyResult {
   customerEmail: string | null;
 }
 
+/** Strip accidental whitespace, quotes, or "Bearer " prefix from a pasted Paystack secret key. */
+export function normalizePaystackKey(raw: string): string {
+  return raw.trim().replace(/^Bearer\s+/i, "").replace(/^["']+|["']+$/g, "").trim();
+}
+
+function keyDiagnostic(key: string): { prefix: string; length: number } {
+  const m = /^(sk|pk)_(test|live)_/.exec(key);
+  return { prefix: m ? `${m[1]}_${m[2]}_` : "other", length: key.length };
+}
+
 async function call<T>(secretKey: string, method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
-  const token = secretKey.trim();
+  const token = normalizePaystackKey(secretKey);
   let response: Response;
   try {
     response = await fetch(`${BASE}${path}`, {
@@ -45,8 +55,8 @@ async function call<T>(secretKey: string, method: "GET" | "POST", path: string, 
   const json = (await response.json().catch(() => null)) as PaystackEnvelope<T> | null;
   if (!response.ok || !json || !json.status) {
     const message = json?.message ?? `Paystack answered ${response.status}`;
-    console.error("[paystack] request failed", { method, path, status: response.status, message, code: json?.code });
-    if (response.status === 401) throw new AppError("Paystack rejected the secret key", 502);
+    console.error("[paystack] request failed", { method, path, status: response.status, message, code: json?.code, key: keyDiagnostic(token) });
+    if (response.status === 401) throw new AppError(`Paystack rejected the secret key (${message})`, 502);
     throw new AppError(`Paystack: ${message}`, 502);
   }
   return json.data;

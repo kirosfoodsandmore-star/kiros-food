@@ -1,7 +1,7 @@
 // Payment settings (Owner only): enabled methods, Paystack keys (secret sealed at rest), transfer window,
 // bank accounts. Also answers "which methods does this branch offer" for checkout.
 import type { PaymentMethod } from "../../../config/constants";
-import { paystackClient } from "../../../infrastructure/payments/paystackClient";
+import { normalizePaystackKey, paystackClient } from "../../../infrastructure/payments/paystackClient";
 import { assertPermission } from "../../../shared/access/can";
 import { AppError } from "../../../shared/errors/AppError";
 import type { Actor } from "../../../shared/types/actor";
@@ -71,8 +71,9 @@ export class PaymentSettingsService {
     const { paystackSecretKey, ...rest } = data;
     const patch: Record<string, unknown> = { ...rest };
     if (paystackSecretKey !== undefined) {
-      if (paystackSecretKey) this.assertSecretKeyFormat(paystackSecretKey);
-      patch.paystackSecretKeySealed = paystackSecretKey ? seal(paystackSecretKey, actor.organizationId) : null;
+      const cleaned = paystackSecretKey ? normalizePaystackKey(paystackSecretKey) : null;
+      if (cleaned) this.assertSecretKeyFormat(cleaned);
+      patch.paystackSecretKeySealed = cleaned ? seal(cleaned, actor.organizationId) : null;
     }
     const hasSecret = paystackSecretKey !== undefined ? Boolean(paystackSecretKey) : Boolean(current.paystackSecretKeySealed);
     if (paystackEnabled && !hasSecret) throw AppError.badRequest("Add the Paystack secret key before enabling Paystack");
@@ -94,7 +95,7 @@ export class PaymentSettingsService {
   async testConnection(actor: Actor, candidateSecretKey?: string): Promise<{ ok: true; integration: string | null; mode: "test" | "live" }> {
     assertPermission(actor, "settings.payments");
     const s = await this.repo.ensure(actor.organizationId);
-    const key = (candidateSecretKey ?? this.secretFrom(actor.organizationId, s.paystackSecretKeySealed)).trim();
+    const key = normalizePaystackKey(candidateSecretKey ?? this.secretFrom(actor.organizationId, s.paystackSecretKeySealed));
     this.assertSecretKeyFormat(key);
     const result = await paystackClient.testConnection(key);
     const mode: "test" | "live" = key.startsWith("sk_live_") ? "live" : key.startsWith("sk_test_") ? "test" : s.paystackMode;
@@ -105,17 +106,22 @@ export class PaymentSettingsService {
     if (key.startsWith("pk_")) {
       throw AppError.badRequest("That is a Paystack public key (pk_...). Enter your secret key (sk_...) instead.");
     }
+    if (!/^sk_(test|live)_/.test(key)) {
+      throw AppError.badRequest("Invalid Paystack secret key format: it should start with sk_test_ or sk_live_.");
+    }
   }
 
   private secretFrom(organizationId: string, sealed: string | null): string {
     if (!sealed) throw AppError.badRequest("Paystack is not set up: add the secret key in payment settings");
-    return open(sealed, organizationId);
+    return normalizePaystackKey(open(sealed, organizationId));
   }
 
   /** Internal: decrypted Paystack secret for a restaurant. */
   async paystackSecret(organizationId: string): Promise<string> {
     const s = await this.repo.ensure(organizationId);
-    return this.secretFrom(organizationId, s.paystackSecretKeySealed);
+    const key = this.secretFrom(organizationId, s.paystackSecretKeySealed);
+    this.assertSecretKeyFormat(key);
+    return key;
   }
 
   async paystackPublicKey(organizationId: string): Promise<string | null> {
