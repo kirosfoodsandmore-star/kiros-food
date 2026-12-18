@@ -3,13 +3,13 @@ import { publicRoute, requirePermission } from "../../../shared/access/can";
 import { authMiddleware } from "../../../shared/middleware/auth.middleware";
 import { validate } from "../../../shared/middleware/validate.middleware";
 import { PaymentController as C } from "../controllers/payment.controller";
-import { bankAccountIdSchema, createBankAccountSchema, paymentIdSchema, paymentQueueSchema, rejectPaymentSchema, updateBankAccountSchema, updatePaymentSettingsSchema } from "../validators/payment.schema";
+import { bankAccountIdSchema, createBankAccountSchema, paymentIdSchema, paymentQueueSchema, rejectPaymentSchema, testPaymentSettingsSchema, updateBankAccountSchema, updatePaymentSettingsSchema } from "../validators/payment.schema";
 
 /** /api/v1/admin/settings/payments */
 export const paymentSettingsRouter = Router();
 paymentSettingsRouter.get("/", authMiddleware, requirePermission("settings.payments"), C.settings);
 paymentSettingsRouter.put("/", authMiddleware, requirePermission("settings.payments"), validate(updatePaymentSettingsSchema), C.updateSettings);
-paymentSettingsRouter.post("/test", authMiddleware, requirePermission("settings.payments"), C.testConnection);
+paymentSettingsRouter.post("/test", authMiddleware, requirePermission("settings.payments"), validate(testPaymentSettingsSchema), C.testConnection);
 paymentSettingsRouter.post("/bank-accounts", authMiddleware, requirePermission("settings.payments"), validate(createBankAccountSchema), C.addBankAccount);
 paymentSettingsRouter.put("/bank-accounts/:id", authMiddleware, requirePermission("settings.payments"), validate(updateBankAccountSchema), C.updateBankAccount);
 paymentSettingsRouter.delete("/bank-accounts/:id", authMiddleware, requirePermission("settings.payments"), validate(bankAccountIdSchema), C.deleteBankAccount);

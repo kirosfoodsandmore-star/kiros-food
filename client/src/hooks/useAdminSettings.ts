@@ -23,7 +23,7 @@ export function useSettingsMutations() {
   return {
     update: m((b: Body) => SettingsEndpoints.update(b).then(unwrap)),
     updatePayments: m((b: Body) => SettingsEndpoints.updatePayments(b).then(unwrap)),
-    testPaystack: useMutation({ mutationFn: async () => unwrap(await SettingsEndpoints.testPaystack()) }),
+    testPaystack: useMutation({ mutationFn: async (body?: { paystackSecretKey?: string }) => unwrap(await SettingsEndpoints.testPaystack(body)) }),
     addBankAccount: m((b: Body) => SettingsEndpoints.addBankAccount(b).then(unwrap)),
     updateBankAccount: m((v: { id: string; body: Body }) => SettingsEndpoints.updateBankAccount(v.id, v.body).then(unwrap)),
     deleteBankAccount: m((id: string) => SettingsEndpoints.deleteBankAccount(id).then(unwrap)),

@@ -71,6 +71,7 @@ export class PaymentSettingsService {
     const { paystackSecretKey, ...rest } = data;
     const patch: Record<string, unknown> = { ...rest };
     if (paystackSecretKey !== undefined) {
+      if (paystackSecretKey) this.assertSecretKeyFormat(paystackSecretKey);
       patch.paystackSecretKeySealed = paystackSecretKey ? seal(paystackSecretKey, actor.organizationId) : null;
     }
     const hasSecret = paystackSecretKey !== undefined ? Boolean(paystackSecretKey) : Boolean(current.paystackSecretKeySealed);
@@ -90,12 +91,20 @@ export class PaymentSettingsService {
     return this.get(actor);
   }
 
-  async testConnection(actor: Actor): Promise<{ ok: true; integration: string | null; mode: "test" | "live" }> {
+  async testConnection(actor: Actor, candidateSecretKey?: string): Promise<{ ok: true; integration: string | null; mode: "test" | "live" }> {
     assertPermission(actor, "settings.payments");
     const s = await this.repo.ensure(actor.organizationId);
-    const key = this.secretFrom(actor.organizationId, s.paystackSecretKeySealed);
+    const key = (candidateSecretKey ?? this.secretFrom(actor.organizationId, s.paystackSecretKeySealed)).trim();
+    this.assertSecretKeyFormat(key);
     const result = await paystackClient.testConnection(key);
-    return { ...result, mode: s.paystackMode };
+    const mode: "test" | "live" = key.startsWith("sk_live_") ? "live" : key.startsWith("sk_test_") ? "test" : s.paystackMode;
+    return { ...result, mode };
+  }
+
+  private assertSecretKeyFormat(key: string): void {
+    if (key.startsWith("pk_")) {
+      throw AppError.badRequest("That is a Paystack public key (pk_...). Enter your secret key (sk_...) instead.");
+    }
   }
 
   private secretFrom(organizationId: string, sealed: string | null): string {

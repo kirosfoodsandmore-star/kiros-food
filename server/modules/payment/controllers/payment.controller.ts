@@ -3,13 +3,13 @@ import { actorOf, handle, input, Paged } from "../../../shared/http/handler";
 import { ApiResponse } from "../../../shared/response/apiResponse";
 import { PaymentService } from "../services/payment.service";
 import { PaymentSettingsService } from "../services/paymentSettings.service";
-import { bankAccountIdSchema, createBankAccountSchema, paymentIdSchema, paymentQueueSchema, rejectPaymentSchema, updateBankAccountSchema, updatePaymentSettingsSchema } from "../validators/payment.schema";
+import { bankAccountIdSchema, createBankAccountSchema, paymentIdSchema, paymentQueueSchema, rejectPaymentSchema, testPaymentSettingsSchema, updateBankAccountSchema, updatePaymentSettingsSchema } from "../validators/payment.schema";
 
 export class PaymentController {
   // Settings (Owner)
   static settings = handle("Payment settings fetched", (req) => PaymentSettingsService.Instance.get(actorOf(req)));
   static updateSettings = handle("Payment settings updated", (req) => PaymentSettingsService.Instance.update(actorOf(req), input(req, updatePaymentSettingsSchema).body));
-  static testConnection = handle("Paystack connection works", (req) => PaymentSettingsService.Instance.testConnection(actorOf(req)));
+  static testConnection = handle("Paystack connection works", (req) => PaymentSettingsService.Instance.testConnection(actorOf(req), input(req, testPaymentSettingsSchema).body.paystackSecretKey));
   static addBankAccount = handle("Bank account added", (req) => PaymentSettingsService.Instance.addBankAccount(actorOf(req), input(req, createBankAccountSchema).body), 201);
   static updateBankAccount = handle("Bank account updated", (req) => {
     const { params, body } = input(req, updateBankAccountSchema);

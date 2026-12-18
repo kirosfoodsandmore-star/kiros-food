@@ -18,6 +18,13 @@ export const updatePaymentSettingsSchema = z.object({
     .refine((b) => Object.keys(b).length > 0, "Nothing to update"),
 });
 
+export const testPaymentSettingsSchema = z.object({
+  body: z.object({
+    /** Optional unsaved secret key to test before saving. Omit to test the stored key. */
+    paystackSecretKey: z.string().trim().min(10).max(120).optional(),
+  }),
+});
+
 const bankBody = z.object({
   branchId: uuid.optional().nullable(),
   bankName: requiredText(120),

@@ -8,6 +8,7 @@ const BASE = "https://api.paystack.co";
 interface PaystackEnvelope<T> {
   status: boolean;
   message: string;
+  code?: string;
   data: T;
 }
 
@@ -28,11 +29,12 @@ export interface VerifyResult {
 }
 
 async function call<T>(secretKey: string, method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+  const token = secretKey.trim();
   let response: Response;
   try {
     response = await fetch(`${BASE}${path}`, {
       method,
-      headers: { Authorization: `Bearer ${secretKey}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(20_000),
     });
@@ -43,6 +45,7 @@ async function call<T>(secretKey: string, method: "GET" | "POST", path: string, 
   const json = (await response.json().catch(() => null)) as PaystackEnvelope<T> | null;
   if (!response.ok || !json || !json.status) {
     const message = json?.message ?? `Paystack answered ${response.status}`;
+    console.error("[paystack] request failed", { method, path, status: response.status, message, code: json?.code });
     if (response.status === 401) throw new AppError("Paystack rejected the secret key", 502);
     throw new AppError(`Paystack: ${message}`, 502);
   }
@@ -96,17 +99,13 @@ export const paystackClient = {
     return data;
   },
 
-  /** "Test connection" in payment settings: any authenticated call proves the key works. */
+  /** "Test connection" in payment settings: a lightweight authenticated read proves the key works. */
   async testConnection(secretKey: string): Promise<{ ok: true; integration: string | null }> {
-    const data: { business_name?: string } = await call<{ business_name?: string }>(secretKey, "GET", "/integration").catch(async (err: unknown) => {
-      // Some keys cannot read /integration; fall back to a harmless list call.
-      if (err instanceof AppError && err.statusCode === 502 && !err.message.includes("secret key")) {
-        await call(secretKey, "GET", "/transaction?perPage=1");
-        return {};
-      }
-      throw err;
-    });
-    return { ok: true, integration: data.business_name ?? null };
+    // Paystack's public merchant API has no GET /integration endpoint (that path routes to Paystack's
+    // internal onboarding service and returns 401 for merchant secret keys). Listing 1 transaction is a
+    // documented, read-only public endpoint supported by all test and live secret keys.
+    await call(secretKey, "GET", "/transaction?perPage=1");
+    return { ok: true, integration: null };
   },
 
   /** Webhook signature: HMAC-SHA512 of the raw body with the secret key, hex, in `x-paystack-signature`. */
