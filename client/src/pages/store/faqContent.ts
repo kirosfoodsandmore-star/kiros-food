@@ -26,7 +26,7 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
       {
         id: "how-to-order",
         q: "How do I order farm fresh vegetables from your store?",
-        a: "Browse our items on our website, kiros.ng, and add what you need to your order, or visit our store at 13 Amadi Close, off Odikagbo Lane, Market Road, Rumuomasi, Port Harcourt.\n\nYou can also order by phone on (+234) 704 441 4000 or (+234) 704 441 4002, or by email at info@kiros.ng.",
+        a: "Browse our items on our website, kiros.ng, and add what you need to your order, or visit our store at 13 Amadi Close, off Odikagbo Lane, Market Road, Rumuomasi, Port Harcourt.\n\nYou can also order by phone on (+234) 704 441 4000 or (+234) 704 441 4002.",
       },
       {
         id: "what-we-sell",

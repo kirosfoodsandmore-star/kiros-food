@@ -1,8 +1,8 @@
 // Storefront footer: an ink call-to-action overlapping a rich footer — contact details ("Got any questions?"),
 // quick links, head office with hours, live branch status, socials, policies and a giant wordmark.
-// Name, phone, address and social links come from Settings (its email is not shown here); sales email, hours and the company
+// Name, phone, address and social links come from Settings (no email address is shown); hours and the company
 // links come from lib/storefrontExtras.
-import { Apple, ArrowRight, ArrowUp, Clock, Download, Headset, Leaf, Mail, MapPin, MessageCircle, Phone } from "lucide-react"
+import { Apple, ArrowRight, ArrowUp, Clock, Download, Headset, Leaf, MapPin, MessageCircle, Phone } from "lucide-react"
 import { Link, useMatch } from "react-router-dom"
 import { BrandMark } from "@/components/store/BrandMark"
 import { InstallApp } from "@/components/store/InstallApp"
@@ -130,7 +130,6 @@ export function StoreFooter() {
             <h3 className={headingCls}>Head office</h3>
             <ul className="space-y-3 text-ink-foreground/80">
               {profile.address ? <li className="flex items-start gap-2.5"><MapPin className="mt-0.5 size-4 shrink-0 text-mint" />{profile.address}</li> : null}
-              {extras.salesEmail ? <li><a href={`mailto:${extras.salesEmail}`} className={cn("inline-flex items-start gap-2.5 break-all", linkCls)}><Mail className="mt-0.5 size-4 shrink-0 text-mint" />{extras.salesEmail} <span className="text-xs text-ink-foreground/50">Sales</span></a></li> : null}
               {extras.hours?.length ? (
                 <li className="flex items-start gap-2.5">
                   <Clock className="mt-0.5 size-4 shrink-0 text-mint" />

@@ -1,11 +1,10 @@
-// "Get in touch" block shared by the FAQ and About pages. It reads the company's phone, WhatsApp and sales email
-// itself (Settings + lib/storefrontExtras), so every page shows the same details. Settings' main email is not shown.
-import { ArrowRight, Mail, MessageCircle, Phone, Send, ShoppingBag } from "lucide-react"
+// "Get in touch" block shared by the FAQ and About pages. It reads the company's phone and WhatsApp
+// itself (Settings), so every page shows the same details. No email address is shown.
+import { ArrowRight, MessageCircle, Phone, Send, ShoppingBag } from "lucide-react"
 import { Link } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { useStore } from "@/contexts/StoreContext"
 import { useReveal } from "@/hooks/useMotion"
-import { storefrontExtras } from "@/lib/storefrontExtras"
 import { formatPhone } from "@/lib/utils"
 import { useStoreSession } from "@/stores/storeSession"
 
@@ -15,13 +14,11 @@ export function ContactCard({ title = "Still have a question?", intro = "We're h
   const [ref] = useReveal<HTMLElement>()
   const { phone } = profile
   const whatsapp = profile.socialLinks?.whatsapp ?? null
-  const salesEmail = storefrontExtras(slug).salesEmail ?? null
   const options = [
     { key: "message", icon: Send, label: "Send a message", detail: "We reply by email", to: `/${slug}/contact` },
     { key: "chat", icon: MessageCircle, label: "Chat on your order", detail: "Fastest for anything about an order", to: `/${slug}/orders` },
     ...(phone ? [{ key: "phone", icon: Phone, label: "Call us", detail: formatPhone(phone), href: `tel:${phone}` }] : []),
     ...(whatsapp ? [{ key: "wa", icon: MessageCircle, label: "WhatsApp", detail: formatPhone(whatsapp), href: `https://wa.me/${whatsapp.replace(/\D/g, "")}` }] : []),
-    ...(salesEmail ? [{ key: "sales", icon: Mail, label: "Sales enquiries", detail: salesEmail, href: `mailto:${salesEmail}` }] : []),
   ]
   return (
     <section ref={ref} className="reveal grain relative isolate overflow-hidden rounded-[2rem] bg-ink p-7 text-ink-foreground sm:p-10" data-cy="faq-contact">

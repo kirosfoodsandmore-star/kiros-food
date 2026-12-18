@@ -23,7 +23,7 @@ export interface AboutContent {
   paragraphs: string[]
   quote: string
   reasons: Array<{ title: string; text: string; icon: "natural" | "fresh" | "farm" | "quality" | "certified" | "delivery" }>
-  /** The line under "Get in touch" at the bottom of the page. */
+  /** The line under "Get in touch": at the bottom of the About page and under the heading on the Contact page. */
   contactIntro?: string
 }
 
@@ -59,7 +59,6 @@ export interface StorefrontExtras {
   /** Content for the About page. Without it, the page and its links are not shown. */
   about?: AboutContent
   home?: HomeContent
-  salesEmail?: string
   /** One line per period, e.g. "Mon–Sat: 8:30am–7:30pm". */
   hours?: string[]
   deliveryNotice?: string
@@ -89,7 +88,7 @@ const KIROS_FOODS: StorefrontExtras = {
   home: {
     businessName: "Kiros Juice and Salad Bar",
     promise: "100% Natural and No Additives",
-    certification: `Kiros Foods is ${KIROS_CERTIFICATION}`,
+    certification: KIROS_CERTIFICATION,
     footerCta: { lead: "Come tasty and", highlight: "leave refreshed", text: "Fresh juices, smoothies, salads and organic farm produce. 100% Natural and No Additives." },
     // Says nothing about branches, so the same line serves while Settings → "Show branches to customers" is off.
     heroIntro: KIROS_HERO_INTRO,
@@ -98,7 +97,6 @@ const KIROS_FOODS: StorefrontExtras = {
     buildStep: { title: "Build your salad", text: "Choose a base, up to 10 fillings, 2 cravings and a dressing. Want protein? Go for the protein salad: 4 cravings and your pick of protein. The price updates as you go." },
     buildYourOwnIntro: "Start with a base, add up to 10 fillings, pick 2 cravings and finish with a dressing. Want protein? The protein salad takes 4 cravings plus a protein of your choice. Watch the price update as you build.",
   },
-  salesEmail: "sales@kiros.ng",
   hours: ["Mon–Sat: 8:30am–7:30pm", "Sun: 12:30pm–4:30pm"],
   deliveryNotice: "Please supply a correct and verifiable address for delivery.",
   // The footer's YouTube icon on kiros.ng points at a placeholder; this is the channel the Contact Us page uses.
@@ -110,7 +108,7 @@ const KIROS_FOODS: StorefrontExtras = {
     paragraphs: [
       "Kiros Juice and Salad Bar is your number one juice bar for fresh, natural juices, smoothies, yogurt and healthy salads. Everything we make is 100% Natural and No Additives.",
       "Alongside our kitchen, we sell premium-quality organic farm products, so you can stock up on good food as well as enjoy it today.",
-      "Kiros Foods is ISO 22000:2018 & HACCP certified, so you can order with confidence.",
+      `${KIROS_CERTIFICATION}, so you can order with confidence.`,
       "Order for delivery or pickup, and follow your order live from our kitchen to your door.",
     ],
     quote: "100% Natural and No Additives.",
@@ -120,7 +118,7 @@ const KIROS_FOODS: StorefrontExtras = {
     reasons: [
       { title: "100% Natural and No Additives", icon: "natural", text: "That's our promise on every juice, smoothie, yogurt and salad we make." },
       { title: "Always fresh", icon: "fresh", text: "Our products are kept in the best condition to make sure they're always fresh. We don't store items for more than 24 hours." },
-      { title: "Certified for food safety", icon: "certified", text: "Kiros Foods is ISO 22000:2018 & HACCP certified." },
+      { title: "Certified for food safety", icon: "certified", text: `${KIROS_CERTIFICATION}.` },
       { title: "Delivered by our own team", icon: "delivery", text: "Our dedicated delivery team and dispatch riders make sure your order reaches you quickly and accurately." },
     ],
     contactIntro: "Get in touch today for your fresh juices, smoothies and salads.",

@@ -1,7 +1,7 @@
 // Contact page: the company's details beside a message form. The form posts to the storefront API, which
 // emails the restaurant (Reply-To = the visitor). Details come from Settings plus lib/storefrontExtras.
 import { zodResolver } from "@hookform/resolvers/zod"
-import { CheckCircle2, Clock, Mail, MapPin, MessageCircle, Navigation, Phone, Send } from "lucide-react"
+import { CheckCircle2, Clock, MapPin, MessageCircle, Navigation, Phone, Send, type LucideIcon } from "lucide-react"
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react"
 import { useForm } from "react-hook-form"
 import { Link } from "react-router-dom"
@@ -32,7 +32,7 @@ type Form = z.infer<typeof schema>
 
 const stagger = (i: number) => ({ "--i": i }) as CSSProperties
 
-function Detail({ icon: Icon, label, children }: { icon: typeof Mail; label: string; children: ReactNode }) {
+function Detail({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
   return (
     <div className="flex items-start gap-3">
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="size-4" /></span>
@@ -105,7 +105,7 @@ export default function ContactPage() {
           <h1 className="mt-3 font-display text-[clamp(1.9rem,5vw,3rem)] font-semibold leading-[1.05] tracking-tight">
             Get in <span className="animate-gradient-pan bg-gradient-to-r from-accent via-mint to-accent bg-clip-text text-transparent">touch</span>
           </h1>
-          <p className="mt-2 max-w-xl text-base text-ink-foreground/70 sm:text-lg">Get in touch today for your fresh and organic farm produce.</p>
+          <p className="mt-2 max-w-xl text-base text-ink-foreground/70 sm:text-lg">{extras.about?.contactIntro ?? "We'd love to hear from you."}</p>
         </div>
       </section>
 
@@ -125,13 +125,6 @@ export default function ContactPage() {
               </li>
             ) : null}
             {extras.hours?.length ? <li className="reveal" style={stagger(3)}><Detail icon={Clock} label="Store open">{extras.hours.map((h) => <span key={h} className="block">{h}</span>)}</Detail></li> : null}
-            {extras.salesEmail ? (
-              <li className="reveal sm:col-span-2" style={stagger(4)}>
-                <Detail icon={Mail} label="Email">
-                  <a href={`mailto:${extras.salesEmail}`} className="block hover:text-primary">{extras.salesEmail} <span className="text-xs font-normal text-muted-foreground">Sales</span></a>
-                </Detail>
-              </li>
-            ) : null}
           </ul>
         </div>
 
