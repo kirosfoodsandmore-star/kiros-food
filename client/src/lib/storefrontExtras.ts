@@ -108,7 +108,7 @@ const KIROS_FOODS: StorefrontExtras = {
     badge: KIROS_CERTIFICATION,
     heading: "Welcome to Kiros Juice and Salad Bar",
     paragraphs: [
-      "Kiros Juice and Salad Bar is your number-one juice bar for fresh, natural juices, smoothies, yogurt and healthy salads. Everything we make is 100% Natural and No Additives.",
+      "Kiros Juice and Salad Bar is your number one juice bar for fresh, natural juices, smoothies, yogurt and healthy salads. Everything we make is 100% Natural and No Additives.",
       "Alongside our kitchen, we sell premium-quality organic farm products, so you can stock up on good food as well as enjoy it today.",
       "Kiros Foods is ISO 22000:2018 & HACCP certified, so you can order with confidence.",
       "Order for delivery or pickup, and follow your order live from our kitchen to your door.",
