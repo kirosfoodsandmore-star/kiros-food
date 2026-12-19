@@ -24,9 +24,10 @@ import { useMyOrder, useOrderActions } from "@/hooks/useCustomerOrders"
 import { usePaymentMethods } from "@/hooks/useStore"
 import { ORDER_STATUS_LABELS } from "@/lib/enums"
 import { rememberPendingPurchase, trackPurchaseIfPending } from "@/lib/metaPixel"
+import { openPaystackCheckout } from "@/lib/paystack"
 import { cn } from "@/lib/utils"
 import { useStoreSession } from "@/stores/storeSession"
-import type { OrderEvent } from "@/types/store.types"
+import type { OrderEvent, PaymentMethod } from "@/types/store.types"
 
 /** On phones the first few lines show and the rest unfold; from the lg breakpoint every line is always shown. */
 const LINES_SHOWN_ON_PHONE = 3
@@ -40,13 +41,14 @@ export default function OrderDetailPage() {
   const { checking, isSignedIn } = useCustomer()
   const open = useStoreSession((s) => s.open)
   const { data: order, isLoading, error, refetch } = useMyOrder(slug, id, isSignedIn)
-  const { cancel, startPaystack, claimTransfer, reorder } = useOrderActions(slug)
-  const { data: methods } = usePaymentMethods(slug, order?.branchId ?? null, order?.paymentMethod === "transfer")
+  const { cancel, startPaystack, verifyPayment, claimTransfer, reorder } = useOrderActions(slug)
+  const { data: methods } = usePaymentMethods(slug, order?.branchId ?? null, order?.status === "pending_payment")
   // Receipt: chosen on this page before "I have paid" (fileRef), or added afterwards once the claim is in (lateFileRef).
   const fileRef = useRef<HTMLInputElement>(null)
   const lateFileRef = useRef<HTMLInputElement>(null)
   const [receipt, setReceipt] = useState<File | null>(null)
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null)
+  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(null)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [remaining, setRemaining] = useState<string | null>(null)
   const [allLines, setAllLines] = useState(false)
@@ -97,8 +99,15 @@ export default function OrderDetailPage() {
     }
     return file
   }
-  const sendClaim = (file: File, done: string) =>
+  const sendClaim = (file: File, done: string) => {
+    rememberPendingPurchase(order.id)
     claimTransfer.mutate({ id: order.id, receipt: file }, { onSuccess: () => { setReceipt(null); toast.success(done) }, onError: (err) => toast.error(err.message) })
+  }
+  const enabledMethods = methods?.methods ?? [order.paymentMethod]
+  const canPaystack = enabledMethods.includes("paystack")
+  const canTransfer = enabledMethods.includes("transfer") && bank.length > 0
+  const showMethodSwitcher = canPaystack && canTransfer
+  const activeMethod: PaymentMethod = selectedMethod && ((selectedMethod === "paystack" && canPaystack) || (selectedMethod === "transfer" && canTransfer)) ? selectedMethod : order.paymentMethod
   const hiddenLines = Math.max(0, order.lines.length - LINES_SHOWN_ON_PHONE)
   const showChat = !["cancelled", "refunded"].includes(order.status)
 
@@ -119,74 +128,125 @@ export default function OrderDetailPage() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
         <div className="min-w-0 space-y-4">
-          {order.status === "pending_payment" && order.paymentMethod === "transfer" ? (
-            <Card className="border-warning/50" data-cy="transfer-instructions">
-              <CardHeader className="p-4 pb-2 sm:p-5 sm:pb-2"><CardTitle>Complete your bank transfer</CardTitle></CardHeader>
+          {order.status === "pending_payment" ? (
+            <Card className="border-warning/50" data-cy={activeMethod === "transfer" ? "transfer-instructions" : "paystack-pending"}>
+              <CardHeader className="p-4 pb-2 sm:p-5 sm:pb-2">
+                <CardTitle>{activeMethod === "transfer" ? "Complete your bank transfer" : "Complete your payment"}</CardTitle>
+              </CardHeader>
               <CardContent className="space-y-3 p-4 pt-0 text-sm sm:p-5 sm:pt-0">
-                <p>Transfer exactly <Money value={order.total} fmt={fmt} className="font-semibold" /> and use <span className="font-semibold">{order.number}</span> as the reference.{remaining ? <> Time left: <span className="font-mono font-semibold">{remaining}</span></> : null}</p>
-                <div className={cn("grid gap-2", bank.length > 1 && "sm:grid-cols-2")}>
-                  {bank.map((b) => (
-                    <div key={b.id} className="flex items-center justify-between gap-2 rounded-lg bg-muted/60 py-2 pl-3 pr-1">
-                      <div className="min-w-0">
-                        <p className="truncate text-muted-foreground">{b.bankName} · {b.accountName}</p>
-                        <p className="font-mono text-lg font-semibold tracking-wide">{b.accountNumber}</p>
-                      </div>
-                      <Button variant="ghost" size="icon" onClick={() => copy(b.accountNumber)} aria-label="Copy account number" data-cy="copy-account"><Copy /></Button>
-                    </div>
-                  ))}
-                </div>
-                {/* Step 2: attach the transfer receipt. Step 3 ("I have paid") stays locked until one is attached. */}
-                <input ref={fileRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const f = acceptReceipt(e.target.files?.[0]); if (f) setReceipt(f); e.target.value = "" }} data-cy="receipt-input" />
-                {receipt ? (
-                  <div className="flex items-center gap-3 rounded-lg border bg-muted/40 p-2" data-cy="receipt-chosen">
-                    {receiptPreview ? <img src={receiptPreview} alt="Your receipt" className="size-12 shrink-0 rounded-md object-cover" /> : <span className="grid size-12 shrink-0 place-items-center rounded-md bg-muted"><FileText className="size-5 text-muted-foreground" /></span>}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">{receipt.name}</p>
-                      <p className="text-xs text-muted-foreground">{Math.max(1, Math.round(receipt.size / 1024))} KB</p>
-                    </div>
-                    <Button variant="ghost" size="sm" onClick={() => fileRef.current?.click()} disabled={claimTransfer.isPending} data-cy="change-receipt">Change</Button>
-                    <Button variant="ghost" size="icon-sm" onClick={() => setReceipt(null)} disabled={claimTransfer.isPending} aria-label="Remove receipt" data-cy="remove-receipt"><X /></Button>
+                {showMethodSwitcher ? (
+                  <div className="grid grid-cols-2 gap-2" data-cy="pending-method-switcher">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMethod("paystack")}
+                      className={cn("rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors sm:text-sm", activeMethod === "paystack" ? "border-primary bg-secondary/50 text-foreground" : "text-muted-foreground hover:bg-muted/60")}
+                      data-cy="switch-paystack"
+                    >
+                      Card, transfer or USSD (Paystack)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMethod("transfer")}
+                      className={cn("rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors sm:text-sm", activeMethod === "transfer" ? "border-primary bg-secondary/50 text-foreground" : "text-muted-foreground hover:bg-muted/60")}
+                      data-cy="switch-transfer"
+                    >
+                      Bank transfer
+                    </button>
                   </div>
-                ) : (
-                  <Button variant="outline" onClick={() => fileRef.current?.click()} data-cy="upload-receipt"><Upload /> Upload receipt</Button>
-                )}
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="accent" loading={claimTransfer.isPending} disabled={!receipt} onClick={() => receipt && sendClaim(receipt, "Thanks, we'll confirm shortly")} aria-describedby="receipt-hint" data-cy="i-have-paid">I have paid</Button>
-                  <Button variant="ghost" className="text-destructive" onClick={() => setCancelOpen(true)} data-cy="cancel-order">Cancel order</Button>
-                </div>
-                {!receipt ? <p id="receipt-hint" className="text-xs text-muted-foreground" data-cy="receipt-hint">After you transfer, upload a screenshot or photo of your receipt, then tap “I have paid”.</p> : <span id="receipt-hint" className="sr-only">Receipt attached.</span>}
-              </CardContent>
-            </Card>
-          ) : null}
+                ) : null}
 
-          {order.status === "pending_payment" && order.paymentMethod === "paystack" ? (
-            <Card className="border-warning/50" data-cy="paystack-pending">
-              <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm sm:p-5">
-                <div className="space-y-0.5">
-                  <p className="font-medium">Complete your payment</p>
-                  <p className="text-muted-foreground">
-                    Pay <Money value={order.total} fmt={fmt} className="font-medium text-foreground" /> with Paystack to send your order to the kitchen.{remaining && remaining !== "expired" ? <> Time left: <span className="font-mono font-semibold text-foreground">{remaining}</span></> : null}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    variant="accent"
-                    loading={startPaystack.isPending}
-                    onClick={() =>
-                      startPaystack.mutate(order.id, {
-                        onSuccess: (res) => {
-                          rememberPendingPurchase(order.id)
-                          window.location.assign(res.authorizationUrl)
-                        },
-                        onError: (err) => toast.error(err.message),
-                      })
-                    }
-                    data-cy="paystack-pay-now"
-                  >
-                    Pay now
-                  </Button>
-                  <Button variant="ghost" className="text-destructive" onClick={() => setCancelOpen(true)} data-cy="cancel-order">Cancel</Button>
-                </div>
+                {activeMethod === "transfer" ? (
+                  <>
+                    <p>Transfer exactly <Money value={order.total} fmt={fmt} className="font-semibold" /> and use <span className="font-semibold">{order.number}</span> as the reference.{remaining && remaining !== "expired" ? <> Time left: <span className="font-mono font-semibold">{remaining}</span></> : null}</p>
+                    <div className={cn("grid gap-2", bank.length > 1 && "sm:grid-cols-2")}>
+                      {bank.map((b) => (
+                        <div key={b.id} className="flex items-center justify-between gap-2 rounded-lg bg-muted/60 py-2 pl-3 pr-1">
+                          <div className="min-w-0">
+                            <p className="truncate text-muted-foreground">{b.bankName} · {b.accountName}</p>
+                            <p className="font-mono text-lg font-semibold tracking-wide">{b.accountNumber}</p>
+                          </div>
+                          <Button variant="ghost" size="icon" onClick={() => copy(b.accountNumber)} aria-label="Copy account number" data-cy="copy-account"><Copy /></Button>
+                        </div>
+                      ))}
+                    </div>
+                    {/* Step 2: attach the transfer receipt. Step 3 ("I have paid") stays locked until one is attached. */}
+                    <input ref={fileRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const f = acceptReceipt(e.target.files?.[0]); if (f) setReceipt(f); e.target.value = "" }} data-cy="receipt-input" />
+                    {receipt ? (
+                      <div className="flex items-center gap-3 rounded-lg border bg-muted/40 p-2" data-cy="receipt-chosen">
+                        {receiptPreview ? <img src={receiptPreview} alt="Your receipt" className="size-12 shrink-0 rounded-md object-cover" /> : <span className="grid size-12 shrink-0 place-items-center rounded-md bg-muted"><FileText className="size-5 text-muted-foreground" /></span>}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium">{receipt.name}</p>
+                          <p className="text-xs text-muted-foreground">{Math.max(1, Math.round(receipt.size / 1024))} KB</p>
+                        </div>
+                        <Button variant="ghost" size="sm" onClick={() => fileRef.current?.click()} disabled={claimTransfer.isPending} data-cy="change-receipt">Change</Button>
+                        <Button variant="ghost" size="icon-sm" onClick={() => setReceipt(null)} disabled={claimTransfer.isPending} aria-label="Remove receipt" data-cy="remove-receipt"><X /></Button>
+                      </div>
+                    ) : (
+                      <Button variant="outline" onClick={() => fileRef.current?.click()} data-cy="upload-receipt"><Upload /> Upload receipt</Button>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button variant="accent" loading={claimTransfer.isPending} disabled={!receipt} onClick={() => receipt && sendClaim(receipt, "Thanks, we'll confirm shortly")} aria-describedby="receipt-hint" data-cy="i-have-paid">I have paid</Button>
+                      <Button variant="ghost" className="text-destructive" onClick={() => setCancelOpen(true)} data-cy="cancel-order">Cancel order</Button>
+                    </div>
+                    {!receipt ? <p id="receipt-hint" className="text-xs text-muted-foreground" data-cy="receipt-hint">After you transfer, upload a screenshot or photo of your receipt, then tap “I have paid”.</p> : <span id="receipt-hint" className="sr-only">Receipt attached.</span>}
+                  </>
+                ) : (
+                  <>
+                    <p className="text-muted-foreground">
+                      Pay <Money value={order.total} fmt={fmt} className="font-medium text-foreground" /> with Paystack to send your order to the kitchen.{remaining && remaining !== "expired" ? <> Time left: <span className="font-mono font-semibold text-foreground">{remaining}</span></> : null}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="accent"
+                        loading={startPaystack.isPending}
+                        onClick={() =>
+                          startPaystack.mutate(order.id, {
+                            onSuccess: (res) => {
+                              rememberPendingPurchase(order.id)
+                              void openPaystackCheckout({
+                                accessCode: res.accessCode,
+                                authorizationUrl: res.authorizationUrl,
+                                onSuccess: () => {
+                                  verifyPayment.mutate(order.id, {
+                                    onSuccess: (r) => {
+                                      if (r.status === "paid") toast.success("Payment confirmed!")
+                                      else toast.message("Payment received — updating your order…")
+                                    },
+                                    onError: () => void refetch(),
+                                  })
+                                },
+                                onCancel: () => void refetch(),
+                              })
+                            },
+                            onError: (err) => toast.error(err.message),
+                          })
+                        }
+                        data-cy="paystack-pay-now"
+                      >
+                        Pay now
+                      </Button>
+                      {order.paymentMethod === "paystack" ? (
+                        <Button
+                          variant="outline"
+                          loading={verifyPayment.isPending}
+                          onClick={() =>
+                            verifyPayment.mutate(order.id, {
+                              onSuccess: (r) => {
+                                if (r.status === "paid") toast.success("Payment confirmed!")
+                                else toast.message("Payment not confirmed yet. If you just paid, try again in a moment.")
+                              },
+                              onError: (err) => toast.error(err.message),
+                            })
+                          }
+                          data-cy="paystack-verify"
+                        >
+                          I've paid
+                        </Button>
+                      ) : null}
+                      <Button variant="ghost" className="text-destructive" onClick={() => setCancelOpen(true)} data-cy="cancel-order">Cancel</Button>
+                    </div>
+                  </>
+                )}
               </CardContent>
             </Card>
           ) : null}

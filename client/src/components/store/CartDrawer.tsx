@@ -23,6 +23,7 @@ import { STORE_KEY, usePaymentMethods, useSlots, useStoreBranches } from "@/hook
 import { useDebounce } from "@/hooks/useDebounce"
 import { StoreEndpoints } from "@/endpoints/store.endpoints"
 import { rememberPendingPurchase, trackInitiateCheckout } from "@/lib/metaPixel"
+import { openPaystackCheckout } from "@/lib/paystack"
 import { isE164 } from "@/lib/phone"
 import { email as emailSchema } from "@/lib/validation"
 import { ApiError, unwrap } from "@/transport/http"
@@ -153,7 +154,24 @@ export function CartDrawer() {
       // So the new order shows up in the bar under the header straight away.
       void qc.invalidateQueries({ queryKey: [STORE_KEY, slug, ORDERS_KEY] })
       if (result.payment.method === "paystack") {
-        window.location.assign(result.payment.authorizationUrl)
+        const orderId = result.order.id
+        await openPaystackCheckout({
+          accessCode: result.payment.accessCode,
+          authorizationUrl: result.payment.authorizationUrl,
+          onSuccess: async () => {
+            try {
+              await StoreEndpoints.verifyPayment(slug, orderId)
+            } catch {
+              /* order page still shows payment status and lets the customer re-check */
+            }
+            void qc.invalidateQueries({ queryKey: [STORE_KEY, slug, ORDERS_KEY] })
+            toast.success("Payment confirmed!")
+            navigate(`/${slug}/orders/${orderId}`)
+          },
+          onCancel: () => {
+            navigate(`/${slug}/orders/${orderId}`)
+          },
+        })
         return
       }
       navigate(`/${slug}/orders/${result.order.id}`)

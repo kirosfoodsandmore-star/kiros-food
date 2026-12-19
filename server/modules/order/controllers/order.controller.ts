@@ -1,4 +1,5 @@
 import type { Request } from "express";
+import { isAllowedOrigin } from "../../../shared/http/cors";
 import { actorOf, cartTokenOf, customerOf, handle, input, Paged } from "../../../shared/http/handler";
 import { optionalFile } from "../../../shared/middleware/upload.middleware";
 import { OrganizationService } from "../../organization/services/organization.service";
@@ -25,6 +26,11 @@ import {
 
 const svc = () => OrderService.Instance;
 const org = async (req: Request) => (await OrganizationService.Instance.resolveStore((req.params as { slug: string }).slug)).id;
+const returnOrigin = (req: Request): string | null => {
+  const origin = req.get("origin")?.trim().replace(/\/+$/, "");
+  if (!origin || !/^https?:\/\//i.test(origin) || !isAllowedOrigin(origin)) return null;
+  return origin;
+};
 
 export class OrderController {
   // ── Storefront ─────────────────────────────────────────────────────────────
@@ -32,7 +38,7 @@ export class OrderController {
     const { params } = input(req, storePaymentMethodsSchema);
     return CheckoutService.Instance.paymentMethods(await org(req), params.branchId);
   });
-  static checkout = handle("Order placed", (req) => CheckoutService.Instance.checkout(customerOf(req), cartTokenOf(req), input(req, checkoutSchema).body), 201);
+  static checkout = handle("Order placed", (req) => CheckoutService.Instance.checkout(customerOf(req), cartTokenOf(req), input(req, checkoutSchema).body, returnOrigin(req)), 201);
   static listMine = handle("Orders fetched", async (req) => {
     const { query } = input(req, storeOrdersSchema);
     return Paged.of(await svc().listMine(customerOf(req), query.page, query.limit));
@@ -40,7 +46,7 @@ export class OrderController {
   static getMine = handle("Order fetched", (req) => svc().getMine(customerOf(req), input(req, storeOrderIdSchema).params.id));
   static cancelMine = handle("Order cancelled", (req) => svc().cancelMine(customerOf(req), input(req, storeOrderIdSchema).params.id));
   static reorder = handle("Bag ready", (req) => CheckoutService.Instance.reorder(customerOf(req), input(req, storeOrderIdSchema).params.id), 201);
-  static startPaystack = handle("Payment ready", (req) => CheckoutService.Instance.resumePaystack(customerOf(req), input(req, storeOrderIdSchema).params.id));
+  static startPaystack = handle("Payment ready", (req) => CheckoutService.Instance.resumePaystack(customerOf(req), input(req, storeOrderIdSchema).params.id, returnOrigin(req)));
   static verifyPayment = handle("Payment checked", (req) => PaymentService.Instance.verifyPaystack(customerOf(req), input(req, storeOrderIdSchema).params.id));
   static transferClaim = handle("Thanks — we will confirm your transfer shortly", (req) => {
     const { params, body } = input(req, transferClaimSchema);

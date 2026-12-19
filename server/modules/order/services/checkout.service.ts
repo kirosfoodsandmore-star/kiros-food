@@ -38,7 +38,7 @@ export class CheckoutService {
     return { methods, paystackPublicKey, bankAccounts: methods.includes("transfer") ? await this.paymentSettings.bankAccountsForBranch(organizationId, branchId) : [] };
   }
 
-  async checkout(customer: CustomerActor, cartToken: string, data: CheckoutInput): Promise<CheckoutResultDTO> {
+  async checkout(customer: CustomerActor, cartToken: string, data: CheckoutInput, returnOrigin?: string | null): Promise<CheckoutResultDTO> {
     const org = await this.organizations.findById(customer.organizationId);
     if (!org) throw AppError.notFound("Restaurant not found");
     const cart = await this.carts.load(customer.organizationId, data.cartId, cartToken, customer);
@@ -172,7 +172,7 @@ export class CheckoutService {
           amount: view.total,
           reference: payment.reference,
           currency: org.currencyCode,
-          callbackUrl: this.paystackCallbackUrl(org.slug, order.id, payment.reference),
+          callbackUrl: this.paystackCallbackUrl(org.slug, order.id, payment.reference, returnOrigin),
           metadata: { orderId: order.id, orderNumber: order.number, organizationId: org.id, branchId: order.branchId },
         });
       } catch (err) {
@@ -186,7 +186,7 @@ export class CheckoutService {
       domainEvents.emit("order.created", { organizationId: customer.organizationId, orderId: order.id });
       return {
         order: await this.orderService.detail(customer.organizationId, order.id, { customerId: customer.id }),
-        payment: { method: "paystack", authorizationUrl: init.authorizationUrl, reference: payment.reference, publicKey: await this.paymentSettings.paystackPublicKey(org.id) },
+        payment: { method: "paystack", authorizationUrl: init.authorizationUrl, accessCode: init.accessCode, reference: payment.reference, publicKey: await this.paymentSettings.paystackPublicKey(org.id) },
       };
     }
     await this.carts.discard(cart.id);
@@ -205,21 +205,25 @@ export class CheckoutService {
     };
   }
 
-  private paystackCallbackUrl(orgSlug: string, orderId: string, reference: string): string {
+  private paystackCallbackUrl(orgSlug: string, orderId: string, reference: string, returnOrigin?: string | null): string {
+    const withScheme = (u: string) => (/^https?:\/\//i.test(u) ? u : `https://${u}`).replace(/\/+$/, "");
     const base = env.paystack.callbackUrl
       ? env.paystack.callbackUrl.includes("/checkout/return")
-        ? env.paystack.callbackUrl
-        : `${env.paystack.callbackUrl}/${orgSlug}/checkout/return`
-      : `${env.storefrontUrl}/${orgSlug}/checkout/return`;
+        ? withScheme(env.paystack.callbackUrl)
+        : `${withScheme(env.paystack.callbackUrl)}/${orgSlug}/checkout/return`
+      : `${withScheme(returnOrigin || env.storefrontUrl)}/${orgSlug}/checkout/return`;
     return `${base}?order=${orderId}&ref=${encodeURIComponent(reference)}`;
   }
 
-  /** Start (or retry) Paystack checkout for an unpaid Paystack order with a fresh reference. */
-  async resumePaystack(customer: CustomerActor, orderId: string): Promise<{ authorizationUrl: string; reference: string }> {
+  /** Start (or retry) Paystack checkout for an unpaid order with a fresh reference (supports switching from bank transfer). */
+  async resumePaystack(customer: CustomerActor, orderId: string, returnOrigin?: string | null): Promise<{ authorizationUrl: string; accessCode: string; reference: string }> {
     const order = await this.orders.findById(customer.organizationId, orderId);
     if (!order || order.customerId !== customer.id) throw AppError.notFound("Order not found");
     if (order.status !== "pending_payment") throw AppError.conflict("This order is no longer awaiting payment");
-    if (order.paymentMethod !== "paystack") throw AppError.badRequest("This order is not a Paystack order");
+    if (order.paymentMethod !== "paystack") {
+      const { methods } = await this.paymentSettings.methodsForBranch(customer.organizationId, order.branchId);
+      if (!methods.includes("paystack")) throw AppError.badRequest("Paystack is not available at this branch");
+    }
     const org = await this.organizations.findById(customer.organizationId);
     if (!org) throw AppError.notFound("Restaurant not found");
     const secret = await this.paymentSettings.paystackSecret(customer.organizationId);
@@ -231,7 +235,7 @@ export class CheckoutService {
       amount: order.total,
       reference,
       currency: org.currencyCode,
-      callbackUrl: this.paystackCallbackUrl(org.slug, order.id, reference),
+      callbackUrl: this.paystackCallbackUrl(org.slug, order.id, reference, returnOrigin),
       metadata: { orderId: order.id, orderNumber: order.number, organizationId: org.id, branchId: order.branchId },
     });
     const expiresAt = new Date(Date.now() + PAYSTACK_PENDING_TTL_MINUTES * 60_000);
@@ -261,8 +265,8 @@ export class CheckoutService {
       refundReference: null,
       providerPayload: null,
     });
-    await this.orders.update(order.id, { expiresAt });
-    return { authorizationUrl: init.authorizationUrl, reference };
+    await this.orders.update(order.id, { paymentMethod: "paystack", expiresAt });
+    return { authorizationUrl: init.authorizationUrl, accessCode: init.accessCode, reference };
   }
 
   /** Reorder: a new cart from a past order's lines. */

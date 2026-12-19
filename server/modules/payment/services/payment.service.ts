@@ -1,6 +1,6 @@
 // Payment state: Paystack verification (webhook + return), bank-transfer claims with receipt upload,
 // and the admin confirm / reject queue. Marking an order paid is idempotent on the reference.
-import { STORAGE_FOLDERS } from "../../../config/constants";
+import { DEFAULT_TRANSFER_WINDOW_MINUTES, STORAGE_FOLDERS } from "../../../config/constants";
 import type { PagedRows } from "../../../shared/pagination/paginate";
 import { paystackClient } from "../../../infrastructure/payments/paystackClient";
 import { inTransaction } from "../../../infrastructure/database/transaction";
@@ -10,9 +10,11 @@ import { AppError } from "../../../shared/errors/AppError";
 import { domainEvents } from "../../../shared/events/domainEvents";
 import { StorageService } from "../../../shared/services/storage.service";
 import type { Actor, CustomerActor } from "../../../shared/types/actor";
+import { paymentReference } from "../../../shared/utils/referenceCode";
 import { AuditService } from "../../audit/services/audit.service";
 import { OrderRepository } from "../../order/repositories/order.repository";
 import { OrderService } from "../../order/services/order.service";
+import { OrganizationRepository } from "../../organization/repositories/organization.repository";
 import type { Payment } from "../entities/payment.entity";
 import { PaymentRepository, type PaymentQueueRow } from "../repositories/payment.repository";
 import { PaymentSettingsService } from "./paymentSettings.service";
@@ -24,6 +26,7 @@ export class PaymentService {
     private readonly orders = OrderRepository.Instance,
     private readonly orderService = OrderService.Instance,
     private readonly settings = PaymentSettingsService.Instance,
+    private readonly organizations = OrganizationRepository.Instance,
     private readonly storage = StorageService.Instance,
     private readonly audit = AuditService.Instance
   ) {}
@@ -109,10 +112,46 @@ export class PaymentService {
   async claimTransfer(customer: CustomerActor, orderId: string, receipt: { buffer: Buffer; mimetype: string } | null, note: string | null) {
     const order = await this.orders.findById(customer.organizationId, orderId);
     if (!order || order.customerId !== customer.id) throw AppError.notFound("Order not found");
-    const payment = await this.payments.latestForOrder(order.id);
-    if (!payment || payment.method !== "transfer") throw AppError.badRequest("This order is not a bank-transfer order");
-    if (payment.status !== "pending" && payment.status !== "claimed") throw AppError.conflict("This payment can no longer be claimed");
     if (order.status !== "pending_payment" && order.status !== "awaiting_confirmation") throw AppError.conflict("This order is no longer awaiting payment");
+    let payment = await this.payments.latestForOrder(order.id);
+    // Allow switching an unpaid Paystack order to bank transfer when the branch accepts bank transfers.
+    if (!payment || payment.method !== "transfer") {
+      if (order.status !== "pending_payment") throw AppError.badRequest("This order is not a bank-transfer order");
+      const { methods, transferWindowMinutes } = await this.settings.methodsForBranch(customer.organizationId, order.branchId);
+      if (!methods.includes("transfer")) throw AppError.badRequest("Bank transfer is not available at this branch");
+      if (!receipt) throw AppError.badRequest("Please upload your transfer receipt, then tap I have paid");
+      const org = await this.organizations.findById(customer.organizationId);
+      const attempt = (await this.payments.countForOrder(order.id)) + 1;
+      const expiresAt = new Date(Date.now() + (transferWindowMinutes || DEFAULT_TRANSFER_WINDOW_MINUTES) * 60_000);
+      payment = await this.payments.create({
+        organizationId: customer.organizationId,
+        orderId: order.id,
+        method: "transfer",
+        amount: order.total,
+        currency: org?.currencyCode ?? "NGN",
+        reference: paymentReference(order.number, attempt),
+        status: "pending",
+        authorizationUrl: null,
+        channel: null,
+        proofUrl: null,
+        proofPublicId: null,
+        claimNote: null,
+        claimedAt: null,
+        expiresAt,
+        paidAt: null,
+        confirmedById: null,
+        confirmedAt: null,
+        rejectedById: null,
+        rejectedAt: null,
+        rejectReason: null,
+        refundedAt: null,
+        refundAmount: null,
+        refundReference: null,
+        providerPayload: null,
+      });
+      await this.orders.update(order.id, { paymentMethod: "transfer", expiresAt });
+    }
+    if (payment.status !== "pending" && payment.status !== "claimed") throw AppError.conflict("This payment can no longer be claimed");
     if (!receipt && !payment.proofUrl) throw AppError.badRequest("Please upload your transfer receipt, then tap I have paid");
     let proof: { url: string; publicId: string } | null = null;
     if (receipt) {

@@ -108,7 +108,7 @@ export interface OrderDetailDTO extends OrderSummaryDTO {
 export interface CheckoutResultDTO {
   order: OrderDetailDTO;
   payment:
-    | { method: "paystack"; authorizationUrl: string; reference: string; publicKey: string | null }
+    | { method: "paystack"; authorizationUrl: string; accessCode: string; reference: string; publicKey: string | null }
     | {
         method: "transfer";
         reference: string;

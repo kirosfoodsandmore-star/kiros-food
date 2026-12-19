@@ -348,7 +348,7 @@ export interface OrderDetail extends OrderSummary {
 }
 
 export type CheckoutResult =
-  | { order: OrderDetail; payment: { method: "paystack"; authorizationUrl: string; reference: string; publicKey: string | null } }
+  | { order: OrderDetail; payment: { method: "paystack"; authorizationUrl: string; accessCode?: string; reference: string; publicKey: string | null } }
   | {
       order: OrderDetail
       payment: { method: "transfer"; reference: string; amount: number; bankAccounts: BankAccountPublic[]; instructions: string | null; deadline: string }
