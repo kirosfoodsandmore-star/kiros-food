@@ -11,6 +11,7 @@ import {
   createItemSchema,
   createMenuSchema,
   createOptionSchema,
+  importMenuSchema,
   listCategoriesSchema,
   itemPhotoSchema,
   listItemsSchema,
@@ -38,6 +39,7 @@ export const adminMenuRouter = Router();
 adminMenuRouter.get("/", ...view, C.listMenus);
 adminMenuRouter.post("/", ...edit, validate(createMenuSchema), C.createMenu);
 adminMenuRouter.post("/reorder", ...edit, validate(reorderSchema), C.reorderMenus);
+adminMenuRouter.post("/import", ...edit, validate(importMenuSchema), C.importMenu);
 adminMenuRouter.put("/:id", ...edit, validate(updateMenuSchema), C.updateMenu);
 adminMenuRouter.delete("/:id", ...edit, validate(menuIdSchema), C.deleteMenu);
 adminMenuRouter.post("/:id/image", ...edit, uploadImage("image"), validate(menuIdSchema), C.uploadMenuImage);

@@ -1,9 +1,10 @@
 // Menus → categories → items, with dialogs for each. Reordering uses up/down buttons.
-import { ArrowDown, ArrowUp, Camera, ImagePlus, Pencil, Plus, Star, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowUp, Camera, Download, FileUp, ImagePlus, Pencil, Plus, Star, Trash2 } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import { ItemEditorDialog } from "@/components/admin/ItemEditorDialog"
 import { ItemPhotosDialog } from "@/components/admin/ItemPhotos"
+import { MenuImportDialog } from "@/components/admin/MenuImportDialog"
 import { SimpleFormDialog, type FieldDef } from "@/components/admin/SimpleFormDialog"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog"
@@ -14,10 +15,13 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useAuth } from "@/contexts/AuthContext"
+import { MenuEndpoints } from "@/endpoints/admin.endpoints"
 import { useCategories, useItems, useMenuMutations, useMenus } from "@/hooks/useAdminMenu"
 import { useAdminCurrency } from "@/hooks/useFormatters"
 import { usePersistedState } from "@/hooks/usePersistedState"
+import { buildMenuPricesWorkbook } from "@/lib/menuExcel"
 import { cn, plural } from "@/lib/utils"
+import { unwrap } from "@/transport/http"
 import type { Category, Item, Menu } from "@/types/admin.types"
 
 const menuFields: FieldDef[] = [
@@ -32,7 +36,7 @@ const categoryFields: FieldDef[] = [
 
 export default function MenusPage() {
   const fmt = useAdminCurrency()
-  const { can } = useAuth()
+  const { can, session } = useAuth()
   const edit = can("menu.edit")
   const m = useMenuMutations()
   const { data: menus, isLoading } = useMenus()
@@ -49,7 +53,44 @@ export default function MenusPage() {
   const [itemDialog, setItemDialog] = useState<{ open: boolean; item?: Item }>({ open: false })
   const [del, setDel] = useState<{ kind: "menu" | "category" | "item"; id: string; name: string } | null>(null)
   const [photoItemId, setPhotoItemId] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const fail = (e: Error) => toast.error(e.message)
+
+  const downloadExcel = async () => {
+    setExporting(true)
+    try {
+      const [allMenus, allCategories, allItems, allGroups] = await Promise.all([
+        MenuEndpoints.menus().then(unwrap),
+        MenuEndpoints.categories().then(unwrap),
+        MenuEndpoints.items().then(unwrap),
+        MenuEndpoints.groups().then(unwrap),
+      ])
+      const blob = await buildMenuPricesWorkbook({
+        restaurantName: session?.restaurant.name ?? "Kiros",
+        fmt,
+        menus: allMenus,
+        categories: allCategories,
+        items: allItems,
+        groups: allGroups,
+      })
+      const slug = session?.restaurant.slug ?? "menu"
+      const date = new Date().toISOString().slice(0, 10)
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `${slug}-menu-prices-${date}.xlsx`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      toast.success(`Downloaded ${allItems.length} items`)
+    } catch (err) {
+      toast.error((err as Error).message || "Could not export menu")
+    } finally {
+      setExporting(false)
+    }
+  }
 
   const move = (list: { id: string }[], id: string, dir: -1 | 1, fn: (ids: string[]) => void) => {
     const ids = list.map((x) => x.id)
@@ -63,7 +104,25 @@ export default function MenusPage() {
   if (isLoading) return <PageLoader />
   return (
     <div data-cy="menus-page">
-      <PageHeader title="Menus" description="Menus hold categories; categories hold items. Edits reach the storefront within a minute." actions={edit ? <Button onClick={() => setMenuDialog({ open: true })} data-cy="menu-new"><Plus /> New menu</Button> : null} />
+      <PageHeader
+        title="Menus"
+        description="Menus hold categories; categories hold items. Edits reach the storefront within a minute."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {menus && menus.length > 0 ? (
+              <Button variant="outline" loading={exporting} onClick={() => void downloadExcel()} data-cy="menu-export-xlsx">
+                <Download /> Download Excel
+              </Button>
+            ) : null}
+            {edit && menus && menus.length > 0 ? (
+              <Button variant="outline" onClick={() => setImportOpen(true)} data-cy="menu-import-xlsx">
+                <FileUp /> Import Excel
+              </Button>
+            ) : null}
+            {edit ? <Button onClick={() => setMenuDialog({ open: true })} data-cy="menu-new"><Plus /> New menu</Button> : null}
+          </div>
+        }
+      />
       {!menus || menus.length === 0 ? <EmptyState title="No menus yet" description="Create your first menu to start adding items." /> : (
         <>
           <div className="flex flex-wrap items-center gap-2">
@@ -143,6 +202,7 @@ export default function MenusPage() {
       )}
 
       <ItemPhotosDialog item={items?.find((i) => i.id === photoItemId) ?? null} onOpenChange={(o) => !o && setPhotoItemId(null)} />
+      <MenuImportDialog open={importOpen} onOpenChange={setImportOpen} onDownloadCurrent={downloadExcel} downloading={exporting} />
       <SimpleFormDialog open={menuDialog.open} onOpenChange={(o) => setMenuDialog({ open: o })} title={menuDialog.menu ? "Edit menu" : "New menu"} fields={menuFields} initial={menuDialog.menu as unknown as Record<string, unknown> | undefined} onSubmit={async (v) => { if (menuDialog.menu) await m.updateMenu.mutateAsync({ id: menuDialog.menu.id, body: v }); else { const created = (await m.createMenu.mutateAsync(v)) as Menu; setMenuId(created.id) } }} />
       <SimpleFormDialog open={catDialog.open} onOpenChange={(o) => setCatDialog({ open: o })} title={catDialog.category ? "Edit category" : "New category"} fields={categoryFields} initial={catDialog.category as unknown as Record<string, unknown> | undefined} onSubmit={async (v) => { if (catDialog.category) await m.updateCategory.mutateAsync({ id: catDialog.category.id, body: v }); else await m.createCategory.mutateAsync({ ...v, menuId: activeMenu!.id }) }} />
       {activeCategory ? <ItemEditorDialog open={itemDialog.open} onOpenChange={(o) => setItemDialog({ open: o })} item={itemDialog.item ? items?.find((i) => i.id === itemDialog.item?.id) ?? itemDialog.item : undefined} categories={categories ?? []} defaultCategoryId={activeCategory.id} /> : null}

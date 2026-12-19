@@ -79,6 +79,32 @@ export const updateOptionSchema = z.object({
 });
 export const optionIdSchema = z.object({ params: z.object({ id: uuid, optionId: uuid }) });
 
+// ── Bulk Excel import ────────────────────────────────────────────────────────
+const importItemRow = z.object({
+  id: uuid.optional(),
+  categoryId: uuid.optional(),
+  name: requiredText(160),
+  description: optionalText(2000),
+  basePrice: money,
+  isActive: z.boolean(),
+  isFeatured: z.boolean(),
+});
+const importOptionRow = z.object({
+  groupId: uuid,
+  optionId: uuid,
+  name: requiredText(120),
+  priceDelta: signedMoney,
+  isActive: z.boolean(),
+});
+export const importMenuSchema = z.object({
+  body: z
+    .object({
+      items: z.array(importItemRow).max(500).default([]),
+      options: z.array(importOptionRow).max(1000).default([]),
+    })
+    .refine((b) => b.items.length > 0 || b.options.length > 0, "Nothing to import"),
+});
+
 // ── Storefront ───────────────────────────────────────────────────────────────
 const slugParam = z.object({ slug: z.string() });
 export const storeMenusSchema = z.object({ params: slugParam.extend({ branchId: uuid }) });
@@ -93,3 +119,4 @@ export type ItemBody = z.infer<typeof itemBody>;
 export type GroupBody = z.infer<typeof groupBody>;
 export type UpdateGroupBody = z.infer<typeof updateGroupSchema>["body"];
 export type OptionBody = z.infer<typeof optionBody>;
+export type ImportMenuBody = z.infer<typeof importMenuSchema>["body"];

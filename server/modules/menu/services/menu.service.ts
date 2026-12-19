@@ -13,7 +13,7 @@ import { AuditService } from "../../audit/services/audit.service";
 import type { CategoryDTO, ItemDTO, MenuDTO, OptionGroupDTO } from "../dto/menu.dto";
 import type { ItemPhoto } from "../entities/item.entity";
 import { MenuRepository } from "../repositories/menu.repository";
-import type { CategoryBody, GroupBody, ItemBody, MenuBody, OptionBody, UpdateGroupBody } from "../validators/menu.schema";
+import type { CategoryBody, GroupBody, ImportMenuBody, ItemBody, MenuBody, OptionBody, UpdateGroupBody } from "../validators/menu.schema";
 
 export class MenuService {
   static Instance = new MenuService();
@@ -387,5 +387,115 @@ export class MenuService {
     await this.audit.log(actor, { action: "delete", entityType: "option", entityId: optionId, summary: `Deleted option "${option.name}"` });
     await this.bump(actor.organizationId, await this.repo.menuIdsForGroup(groupId));
     return this.group(actor, groupId);
+  }
+
+  /**
+   * Bulk update/create items and option prices from an exported Excel sheet. Runs in one transaction
+   * so partial updates never happen, checks `menu.edit_prices` if any price changes, and bumps every
+   * affected menu version so the storefront refreshes automatically.
+   */
+  async importChanges(actor: Actor, data: ImportMenuBody): Promise<{ itemsUpdated: number; itemsCreated: number; optionsUpdated: number }> {
+    assertPermission(actor, "menu.edit");
+    const canPrice = can(actor, "menu.edit_prices");
+    const orgId = actor.organizationId;
+
+    const [categories, groups] = await Promise.all([this.repo.listCategories(orgId), this.repo.listGroups(orgId)]);
+    const categoryById = new Map(categories.map((c) => [c.id, c]));
+    const optionById = new Map<string, { groupId: string; name: string; priceDelta: number; isActive: boolean }>();
+    for (const g of groups) {
+      for (const o of g.options) optionById.set(o.id, { groupId: g.id, name: o.name, priceDelta: o.priceDelta, isActive: o.isActive });
+    }
+
+    const menuIdsToBump = new Set<string>();
+    const groupIdsToBump = new Set<string>();
+    let itemsUpdated = 0;
+    let itemsCreated = 0;
+    let optionsUpdated = 0;
+
+    await inTransaction(async (tx) => {
+      for (const row of data.items) {
+        if (row.id) {
+          const existing = await this.repo.findItem(orgId, row.id, tx);
+          if (!existing) throw AppError.notFound(`Item "${row.name}" no longer exists`);
+          if (row.basePrice !== existing.basePrice && !canPrice) throw AppError.forbidden("You cannot change prices");
+          const nextCategoryId = row.categoryId ?? existing.categoryId;
+          const cat = categoryById.get(nextCategoryId);
+          if (!cat) throw AppError.notFound(`Category for "${row.name}" not found`);
+          const prevCat = categoryById.get(existing.categoryId);
+          if (prevCat) menuIdsToBump.add(prevCat.menuId);
+          menuIdsToBump.add(cat.menuId);
+          await this.repo.updateItem(
+            orgId,
+            existing.id,
+            {
+              categoryId: nextCategoryId,
+              name: row.name,
+              description: row.description ?? null,
+              basePrice: row.basePrice,
+              isActive: row.isActive,
+              isFeatured: row.isFeatured,
+            },
+            tx
+          );
+          itemsUpdated++;
+        } else {
+          if (!row.categoryId) throw AppError.badRequest(`Choose an existing category for new item "${row.name}"`);
+          const cat = categoryById.get(row.categoryId);
+          if (!cat) throw AppError.notFound(`Category for new item "${row.name}" not found`);
+          if (row.basePrice > 0 && !canPrice) throw AppError.forbidden("You cannot set prices");
+          await this.repo.createItem(
+            {
+              organizationId: orgId,
+              categoryId: cat.id,
+              name: row.name,
+              description: row.description ?? null,
+              basePrice: row.basePrice,
+              isActive: row.isActive,
+              isFeatured: row.isFeatured,
+              pairsWithCategoryIds: [],
+              sortOrder: 0,
+              imageUrl: null,
+              imagePublicId: null,
+              photos: [],
+            },
+            tx
+          );
+          menuIdsToBump.add(cat.menuId);
+          itemsCreated++;
+        }
+      }
+
+      for (const row of data.options) {
+        const existing = optionById.get(row.optionId);
+        if (!existing || existing.groupId !== row.groupId) throw AppError.notFound(`Option "${row.name}" no longer exists`);
+        if (row.priceDelta !== existing.priceDelta && !canPrice) throw AppError.forbidden("You cannot change prices");
+        await this.repo.updateOption(orgId, row.optionId, { name: row.name, priceDelta: row.priceDelta, isActive: row.isActive }, tx);
+        groupIdsToBump.add(row.groupId);
+        optionsUpdated++;
+      }
+
+      const parts = [
+        itemsUpdated ? `${itemsUpdated} item${itemsUpdated === 1 ? "" : "s"} updated` : null,
+        itemsCreated ? `${itemsCreated} new item${itemsCreated === 1 ? "" : "s"} created` : null,
+        optionsUpdated ? `${optionsUpdated} option${optionsUpdated === 1 ? "" : "s"} updated` : null,
+      ].filter(Boolean);
+      await this.audit.log(
+        actor,
+        {
+          action: "import",
+          entityType: "menu",
+          entityId: orgId,
+          summary: `Imported menu spreadsheet (${parts.join(", ") || "no changes"})`,
+          after: { itemsUpdated, itemsCreated, optionsUpdated },
+        },
+        tx
+      );
+    });
+
+    for (const gid of groupIdsToBump) {
+      for (const mid of await this.repo.menuIdsForGroup(gid)) menuIdsToBump.add(mid);
+    }
+    await this.bump(orgId, [...menuIdsToBump]);
+    return { itemsUpdated, itemsCreated, optionsUpdated };
   }
 }

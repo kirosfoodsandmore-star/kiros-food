@@ -95,6 +95,8 @@ export const MenuEndpoints = {
   deleteMenu: (id: string) => wrapCall<null>("DELETE", `${A}/menus/${id}`),
   uploadMenuImage: (id: string, file: File) => uploadWithFields<Menu>(`${A}/menus/${id}/image`, file, {}, "image"),
   reorderMenus: (ids: string[]) => wrapCall<Menu[]>("POST", `${A}/menus/reorder`, { ids }),
+  importMenu: (body: { items: Array<Record<string, unknown>>; options: Array<Record<string, unknown>> }) =>
+    wrapCall<{ itemsUpdated: number; itemsCreated: number; optionsUpdated: number }>("POST", `${A}/menus/import`, body, { timeoutMs: 40_000 }),
   categories: (menuId?: string) => wrapCall<Category[]>("GET", `${A}/categories`, menuId ? { menuId } : undefined),
   createCategory: (body: Body) => wrapCall<Category>("POST", `${A}/categories`, body),
   updateCategory: (id: string, body: Body) => wrapCall<Category>("PUT", `${A}/categories/${id}`, body),

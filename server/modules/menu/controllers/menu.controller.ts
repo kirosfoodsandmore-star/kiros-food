@@ -9,6 +9,7 @@ import {
   createItemSchema,
   createMenuSchema,
   createOptionSchema,
+  importMenuSchema,
   listCategoriesSchema,
   itemPhotoSchema,
   listItemsSchema,
@@ -43,6 +44,7 @@ export class MenuController {
   static deleteMenu = handle("Menu deleted", (req) => svc().deleteMenu(actorOf(req), id(req)));
   static uploadMenuImage = handle("Menu image updated", (req) => svc().uploadMenuImage(actorOf(req), id(req), requireFile(req).buffer));
   static reorderMenus = handle("Menus reordered", (req) => svc().reorderMenus(actorOf(req), input(req, reorderSchema).body.ids));
+  static importMenu = handle("Menu updated from spreadsheet", (req) => svc().importChanges(actorOf(req), input(req, importMenuSchema).body));
 
   // Categories
   static listCategories = handle("Categories fetched", (req) => svc().listCategories(actorOf(req), input(req, listCategoriesSchema).query.menuId));

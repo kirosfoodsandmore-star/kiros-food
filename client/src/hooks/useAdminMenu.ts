@@ -22,7 +22,7 @@ export function useOptionGroups() {
 export function useMenuMutations() {
   const qc = useQueryClient()
   const done = () => qc.invalidateQueries({ queryKey: [MENU_KEY] })
-  const m = <V,>(fn: (v: V) => Promise<unknown>) => useMutation({ mutationFn: fn, onSuccess: done })
+  const m = <V, R = unknown>(fn: (v: V) => Promise<R>) => useMutation({ mutationFn: fn, onSuccess: done })
   return {
     createMenu: m((b: Body) => MenuEndpoints.createMenu(b).then(unwrap)),
     updateMenu: m((v: { id: string; body: Body }) => MenuEndpoints.updateMenu(v.id, v.body).then(unwrap)),
@@ -46,6 +46,7 @@ export function useMenuMutations() {
     createOption: m((v: { groupId: string; body: Body }) => MenuEndpoints.createOption(v.groupId, v.body).then(unwrap)),
     updateOption: m((v: { groupId: string; optionId: string; body: Body }) => MenuEndpoints.updateOption(v.groupId, v.optionId, v.body).then(unwrap)),
     deleteOption: m((v: { groupId: string; optionId: string }) => MenuEndpoints.deleteOption(v.groupId, v.optionId).then(unwrap)),
+    importMenu: m((body: { items: Array<Record<string, unknown>>; options: Array<Record<string, unknown>> }) => MenuEndpoints.importMenu(body).then(unwrap)),
   }
 }
 
