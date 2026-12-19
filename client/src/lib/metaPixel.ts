@@ -57,7 +57,7 @@ function ensureBaseScript(): FbqFn | null {
     window.fbq = fbq
     if (!window._fbq) window._fbq = fbq
   }
-  if (!document.getElementById(SCRIPT_ID)) {
+  if (!document.getElementById(SCRIPT_ID) && !document.querySelector('script[src*="connect.facebook.net/en_US/fbevents.js"]')) {
     const script = document.createElement("script")
     script.id = SCRIPT_ID
     script.async = true

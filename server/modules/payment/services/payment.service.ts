@@ -50,6 +50,9 @@ export class PaymentService {
     });
     if (order) {
       await this.orderService.transition(payment.organizationId, order.id, "paid", info.confirmedById ? { type: "staff", id: info.confirmedById, name: null } : { type: "system", id: null, name: "Payment" }, null);
+      if (payment.method === "paystack") {
+        await this.orderService.transition(payment.organizationId, order.id, "accepted", { type: "system", id: null, name: "Paystack" }, null);
+      }
     }
     return payment;
   }
@@ -71,7 +74,7 @@ export class PaymentService {
         throw AppError.conflict("Payment amount does not match the order — contact the restaurant");
       }
       await this.settle(payment.reference, { channel: result.channel, paidAt: result.paidAt ? new Date(result.paidAt) : null, payload: { source: "verify", ...result } });
-      return { status: "paid", orderStatus: "paid" };
+      return { status: "paid", orderStatus: "accepted" };
     }
     if (result.status === "failed" || result.status === "abandoned") await this.payments.update(payment.id, { status: "failed", providerPayload: { source: "verify", ...result } });
     return { status: result.status, orderStatus: order.status };
