@@ -31,15 +31,29 @@ export default function ItemPage() {
   const editingLine = editingLineId ? cart?.lines.find((l) => l.id === editingLineId) : undefined
 
   const [selected, setSelected] = useState<Record<string, string[]>>({})
+  const [variantQty, setVariantQty] = useState<Record<string, number>>({})
   const [qty, setQty] = useState(1)
   const [note, setNote] = useState("")
   const [showErrors, setShowErrors] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const viewedItemIdRef = useRef<string | null>(null)
+
+  /**
+   * Single-group, option-priced items (e.g. Granola 500 g / 1 kg, Chia pudding Medium / Big, Grilled Protein)
+   * let customers pick independent quantities for each variant in one step (e.g. 5 × 500 g + 6 × 1 kg).
+   */
+  const variantGroup = useMemo(() => {
+    if (!item || editingLine || item.basePrice !== 0 || item.optionGroups.length !== 1) return null
+    const g = item.optionGroups[0]
+    if (g.minSelect > 1 || g.maxSelect < 1 || g.options.length === 0) return null
+    if (!g.options.every((o) => o.priceDelta > 0)) return null
+    return g
+  }, [item, editingLine])
 
   useEffect(() => {
     if (!item || viewedItemIdRef.current === item.id) return
     viewedItemIdRef.current = item.id
-    trackViewContent({ contentId: item.id, contentName: item.name, valueMinor: item.basePrice, currency: profile.currencyCode })
+    trackViewContent({ contentId: item.id, contentName: item.name, valueMinor: item.fromPrice, currency: profile.currencyCode })
   }, [item, profile.currencyCode])
 
   // Preselect: the line being edited. Otherwise customers make every choice themselves (a salad's base and
@@ -55,14 +69,39 @@ export default function ItemPage() {
       }
     }
     setSelected(next)
+    setVariantQty({})
+    setShowErrors(false)
     if (editingLine) {
       setQty(editingLine.quantity)
       setNote(editingLine.note ?? "")
     }
   }, [item, editingLine])
 
-  const { total, ok, missing } = useMemo(() => {
-    if (!item) return { total: 0, ok: false, missing: [] as string[] }
+  const { unitPrice, total, totalQty, ok, missing } = useMemo(() => {
+    if (!item) return { unitPrice: 0, total: 0, totalQty: 0, ok: false, missing: [] as string[] }
+    if (variantGroup) {
+      let sum = 0
+      let count = 0
+      let valid = true
+      const pickedPrices: number[] = []
+      for (const o of variantGroup.options) {
+        const n = variantQty[o.id] ?? 0
+        if (n <= 0) continue
+        if (!o.isAvailable) valid = false
+        count += n
+        sum += o.priceDelta * n
+        pickedPrices.push(o.priceDelta)
+      }
+      const singleUnit = pickedPrices.length === 1 ? pickedPrices[0] : 0
+      const hasPick = count > 0
+      return {
+        unitPrice: singleUnit,
+        total: sum,
+        totalQty: count,
+        ok: valid && hasPick && item.isAvailable,
+        missing: hasPick ? [] : [variantGroup.name],
+      }
+    }
     let delta = 0
     let valid = true
     const missing: string[] = []
@@ -76,10 +115,11 @@ export default function ItemPage() {
         delta += o?.priceDelta ?? 0
       }
     }
-    return { total: Math.max(0, item.basePrice + delta) * qty, ok: valid && item.isAvailable, missing }
-  }, [item, selected, qty])
+    const unitPrice = Math.max(0, item.basePrice + delta)
+    return { unitPrice, total: unitPrice * qty, totalQty: qty, ok: valid && item.isAvailable, missing }
+  }, [item, variantGroup, variantQty, selected, qty])
 
-  const submit = () => {
+  const submit = async () => {
     if (!item) return
     if (!ok) return setShowErrors(true)
     if (!branchId) {
@@ -87,9 +127,30 @@ export default function ItemPage() {
       if (profile.showBranches) return open("branch")
       return void toast.message("Still loading the menu. Try again in a moment.")
     }
+    if (variantGroup) {
+      const picks = variantGroup.options
+        .map((o) => ({ option: o, count: variantQty[o.id] ?? 0 }))
+        .filter((p) => p.count > 0)
+      if (picks.length === 0) return setShowErrors(true)
+      setSubmitting(true)
+      try {
+        for (const p of picks) {
+          await addLine.mutateAsync({ itemId: item.id, quantity: p.count, note: note || null, selectedOptionIds: [p.option.id] })
+        }
+        trackAddToCart({ contentId: item.id, contentName: item.name, valueMinor: total, currency: profile.currencyCode, quantity: totalQty })
+        toast.success(`${totalQty > 1 ? `${totalQty}× ` : ""}${item.name} added to your bag`)
+        open("cart")
+        navigate(`/${slug}/menu`)
+      } catch (err) {
+        toast.error((err as Error).message)
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
     const selectedOptionIds = Object.values(selected).flat()
     const done = () => {
-      toast.success(editingLine ? "Bag updated" : `${item.name} added to your bag`)
+      toast.success(editingLine ? "Bag updated" : `${qty > 1 ? `${qty}× ` : ""}${item.name} added to your bag`)
       open("cart")
       navigate(`/${slug}/menu`)
     }
@@ -139,13 +200,90 @@ export default function ItemPage() {
             <h1 className="text-2xl font-semibold sm:text-3xl">{item.name}</h1>
             {!item.isAvailable ? <Badge variant="danger">Sold out</Badge> : null}
           </div>
-          <p className="mt-1 text-lg"><Money value={item.basePrice} fmt={fmt} /></p>
+          <p className="mt-1 text-lg font-medium" data-cy="item-price">
+            {unitPrice > 0 && (unitPrice !== item.basePrice || !item.hasPricedVariants) ? (
+              <Money value={unitPrice} fmt={fmt} />
+            ) : (
+              <>
+                {item.hasPricedVariants ? <span className="text-sm font-normal text-muted-foreground">From </span> : null}
+                <Money value={item.fromPrice} fmt={fmt} />
+              </>
+            )}
+          </p>
           {item.description ? <p className="mt-2 text-muted-foreground">{item.description}</p> : null}
         </div>
         <div className="space-y-3">
-          {item.optionGroups.map((g) => (
-            <OptionGroupPanel key={g.id} group={g} selected={selected[g.id] ?? []} onChange={(ids) => setSelected((s) => ({ ...s, [g.id]: ids }))} fmt={fmt} showError={showErrors} />
-          ))}
+          {variantGroup ? (
+            <section className={cn("rounded-xl border bg-card", showErrors && totalQty === 0 && "border-destructive")} data-cy={`option-group-${variantGroup.id}`}>
+              <div className="flex items-center justify-between gap-2 p-4">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-display font-semibold">{variantGroup.name}</h3>
+                    <Badge variant={totalQty > 0 ? "success" : "warning"}>Required</Badge>
+                  </div>
+                  <p className="text-sm text-muted-foreground" data-cy="option-group-rule">
+                    Choose quantities for any size or option{variantGroup.helpText ? ` · ${variantGroup.helpText}` : ""}
+                  </p>
+                  {showErrors && totalQty === 0 ? <p className="text-sm font-medium text-destructive">Please choose at least one.</p> : null}
+                </div>
+                <span className="shrink-0 text-sm text-muted-foreground" aria-live="polite" data-cy="option-group-counter">
+                  {totalQty > 0 ? `${totalQty} selected` : "0 selected"}
+                </span>
+              </div>
+              <div className="divide-y border-t px-2 pb-2">
+                {variantGroup.options.map((o) => {
+                  const count = variantQty[o.id] ?? 0
+                  return (
+                    <div
+                      key={o.id}
+                      onClick={() => {
+                        if (o.isAvailable && count === 0) setVariantQty((prev) => ({ ...prev, [o.id]: 1 }))
+                      }}
+                      className={cn(
+                        "flex items-center justify-between gap-3 rounded-lg px-2 py-3 transition-colors",
+                        o.isAvailable && count === 0 && "cursor-pointer hover:bg-muted",
+                        count > 0 && "bg-secondary/35",
+                        !o.isAvailable && "opacity-50"
+                      )}
+                      data-cy={`option-${o.id}`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium leading-snug">{o.name}</p>
+                        <p className="text-sm text-muted-foreground">
+                          <Money value={o.priceDelta} fmt={fmt} />
+                        </p>
+                      </div>
+                      {o.isAvailable ? (
+                        <div onClick={(e) => e.stopPropagation()}>
+                          <QuantityStepper
+                            value={count}
+                            min={0}
+                            max={99}
+                            size="sm"
+                            onChange={(next) => setVariantQty((prev) => ({ ...prev, [o.id]: Math.max(0, next) }))}
+                          />
+                        </div>
+                      ) : (
+                        <span className="text-xs font-medium text-muted-foreground">Sold out</span>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+          ) : (
+            item.optionGroups.map((g) => (
+              <OptionGroupPanel
+                key={g.id}
+                group={g}
+                selected={selected[g.id] ?? []}
+                onChange={(ids) => setSelected((s) => ({ ...s, [g.id]: ids }))}
+                fmt={fmt}
+                showError={showErrors}
+                asFullPrice={item.basePrice === 0 && g.required && g.maxSelect === 1}
+              />
+            ))
+          )}
         </div>
         <div>
           <label htmlFor="item-note" className="text-sm font-medium">Note for the kitchen (optional)</label>
@@ -167,9 +305,10 @@ export default function ItemPage() {
       </div>
       <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 p-3 backdrop-blur safe-bottom md:sticky md:col-span-2 md:rounded-xl md:border" data-cy="item-footer">
         <div className="mx-auto flex max-w-6xl items-center gap-3">
-          <QuantityStepper value={qty} onChange={setQty} />
-          <Button className="flex-1" size="lg" variant="accent" disabled={!item.isAvailable} loading={addLine.isPending || updateLine.isPending} onClick={submit} data-cy="add-to-bag">
-            {editingLine ? "Update bag" : "Add to bag"} · <Money value={total} fmt={fmt} />
+          {!variantGroup ? <QuantityStepper value={qty} onChange={setQty} /> : null}
+          <Button className="flex-1" size="lg" variant="accent" disabled={!item.isAvailable} loading={submitting || addLine.isPending || updateLine.isPending} onClick={() => void submit()} data-cy="add-to-bag">
+            {editingLine ? "Update bag" : variantGroup && totalQty > 1 ? `Add ${totalQty} to bag` : "Add to bag"}
+            {total > 0 ? <> · <Money value={total} fmt={fmt} /></> : null}
           </Button>
         </div>
         {!ok && item.isAvailable ? (

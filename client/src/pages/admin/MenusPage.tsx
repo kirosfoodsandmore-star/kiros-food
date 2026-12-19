@@ -113,7 +113,13 @@ export default function MenusPage() {
                           <p className="font-medium leading-tight">{it.name}</p>
                           {it.isFeatured ? <Star className="size-4 shrink-0 fill-accent text-accent" /> : null}
                         </div>
-                        <p className="text-sm"><Money value={it.basePrice} fmt={fmt} /></p>
+                        <p className="text-sm">
+                          {it.basePrice === 0 && it.optionGroupIds.length > 0 ? (
+                            <span className="text-muted-foreground">Priced by options</span>
+                          ) : (
+                            <Money value={it.basePrice} fmt={fmt} />
+                          )}
+                        </p>
                         <div className="mt-1 flex flex-wrap gap-1">
                           {!it.isActive ? <Badge variant="neutral">Hidden</Badge> : null}
                           {it.optionGroupIds.length > 0 ? <Badge variant="outline">{plural(it.optionGroupIds.length, "option group")}</Badge> : null}

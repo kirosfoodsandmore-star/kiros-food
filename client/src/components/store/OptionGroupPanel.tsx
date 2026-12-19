@@ -18,9 +18,11 @@ interface Props {
   onChange: (ids: string[]) => void
   fmt: CurrencyFormat
   showError?: boolean
+  /** When the item's base price is 0 and this required group sets the full variant price (e.g. sizes), show ₦7,500 instead of +₦7,500. */
+  asFullPrice?: boolean
 }
 
-export function OptionGroupPanel({ group, selected, onChange, fmt, showError }: Props) {
+export function OptionGroupPanel({ group, selected, onChange, fmt, showError, asFullPrice }: Props) {
   const [openPanel, setOpenPanel] = useState(true)
   const count = selected.length
   const satisfied = count >= group.minSelect && count <= group.maxSelect
@@ -70,7 +72,7 @@ export function OptionGroupPanel({ group, selected, onChange, fmt, showError }: 
                 <label key={o.id} className={cn("flex items-center gap-3 rounded-lg px-2 py-3 hover:bg-muted", !o.isAvailable && "opacity-50")} data-cy={`option-${o.id}`}>
                   <RadioGroupItem value={o.id} disabled={!o.isAvailable} />
                   <span className="flex-1">{o.name}</span>
-                  <OptionPrice delta={o.priceDelta} available={o.isAvailable} fmt={fmt} />
+                  <OptionPrice delta={o.priceDelta} available={o.isAvailable} fmt={fmt} asFullPrice={asFullPrice} />
                 </label>
               ))}
             </RadioGroup>
@@ -82,7 +84,7 @@ export function OptionGroupPanel({ group, selected, onChange, fmt, showError }: 
                 <label key={o.id} className={cn("flex items-center gap-3 rounded-lg px-2 py-3 hover:bg-muted", (!o.isAvailable || blocked) && "opacity-50")} data-cy={`option-${o.id}`}>
                   <Checkbox checked={checked} disabled={!o.isAvailable || blocked} onCheckedChange={(v) => toggle(o.id, v === true)} />
                   <span className="flex-1">{o.name}</span>
-                  <OptionPrice delta={o.priceDelta} available={o.isAvailable} fmt={fmt} />
+                  <OptionPrice delta={o.priceDelta} available={o.isAvailable} fmt={fmt} asFullPrice={asFullPrice} />
                 </label>
               )
             })
@@ -95,12 +97,12 @@ export function OptionGroupPanel({ group, selected, onChange, fmt, showError }: 
 
 const NONE = "__none__"
 
-function OptionPrice({ delta, available, fmt }: { delta: number; available: boolean; fmt: CurrencyFormat }) {
+function OptionPrice({ delta, available, fmt, asFullPrice }: { delta: number; available: boolean; fmt: CurrencyFormat; asFullPrice?: boolean }) {
   if (!available) return <span className="text-xs font-medium text-muted-foreground">Sold out</span>
   if (delta === 0) return null
   return (
     <span className="text-sm text-muted-foreground">
-      {delta > 0 ? "+" : "−"}
+      {delta > 0 ? (asFullPrice ? "" : "+") : "−"}
       <Money value={Math.abs(delta)} fmt={fmt} />
     </span>
   )

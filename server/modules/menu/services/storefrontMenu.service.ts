@@ -43,9 +43,18 @@ export class StorefrontMenuService {
       const priced = g.options.some((o) => o.priceDelta !== 0);
       if (priced) hasPricedVariants = true;
       if (g.required && g.options.length > 0) {
-        const cheapest = Math.min(...g.options.filter((o) => o.isAvailable).map((o) => o.priceDelta), ...(g.options.every((o) => !o.isAvailable) ? [0] : []));
-        fromPrice += Math.max(0, cheapest) * Math.max(1, g.minSelect);
+        const available = g.options
+          .filter((o) => o.isAvailable)
+          .map((o) => Math.max(0, o.priceDelta))
+          .sort((a, b) => a - b);
+        const needed = Math.max(1, g.minSelect);
+        fromPrice += available.slice(0, needed).reduce((sum, p) => sum + p, 0);
       }
+    }
+    // Single-group option-priced items where minSelect is 0 (e.g. Grilled Protein) still start at their cheapest option.
+    if (fromPrice === 0 && groups.length === 1 && groups[0].options.length > 0) {
+      const available = groups[0].options.filter((o) => o.isAvailable && o.priceDelta > 0).map((o) => o.priceDelta);
+      if (available.length > 0) fromPrice = Math.min(...available);
     }
     return {
       id: item.id,
