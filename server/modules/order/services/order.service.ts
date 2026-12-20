@@ -16,6 +16,7 @@ import { timingSafeEqualString } from "../../../shared/utils/jwt";
 import { maskEmail, maskPhone } from "../../../shared/utils/mask";
 import { AuditService } from "../../audit/services/audit.service";
 import { BranchRepository } from "../../branch/repositories/branch.repository";
+import { CustomerRepository } from "../../customer/repositories/customer.repository";
 import { OrganizationRepository } from "../../organization/repositories/organization.repository";
 import { PaymentRepository } from "../../payment/repositories/payment.repository";
 import { PaymentSettingsService } from "../../payment/services/paymentSettings.service";
@@ -46,6 +47,7 @@ export class OrderService {
     private readonly branches = BranchRepository.Instance,
     private readonly users = UserRepository.Instance,
     private readonly organizations = OrganizationRepository.Instance,
+    private readonly customers = CustomerRepository.Instance,
     private readonly paymentSettings = PaymentSettingsService.Instance,
     private readonly audit = AuditService.Instance
   ) {}
@@ -153,6 +155,7 @@ export class OrderService {
         ...patch,
       };
       await this.orders.update(order.id, stamps, t);
+      if (to === "paid") await this.customers.recordOrder(order.customerId, order.total, t);
       await this.orders.addEvent({ orderId: order.id, organizationId, fromStatus: order.status, toStatus: to, actorType: by.type, actorId: by.id, actorName: by.name, note }, t);
       await this.audit.record(by.staff ?? null, organizationId, { action: `order.${to}`, entityType: "order", entityId: order.id, branchId: order.branchId, summary: `${order.number}: ${order.status} → ${to}${note ? ` — ${note}` : ""}` }, t);
       return { order: { ...order, ...stamps }, from: order.status };

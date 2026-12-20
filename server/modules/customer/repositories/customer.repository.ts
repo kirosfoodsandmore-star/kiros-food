@@ -5,8 +5,18 @@ import type { AddressDTO, CustomerDTO } from "../dto/customer.dto";
 import { AddressEntity, type Address } from "../entities/address.entity";
 import { CustomerEntity, type Customer } from "../entities/customer.entity";
 
-const SELECT = `SELECT c.id, c.phone, c.name, c.email, c.is_blocked AS "isBlocked", c.block_reason AS "blockReason", c.order_count AS "orderCount",
-  c.total_spend AS "totalSpend", c.last_order_at AS "lastOrderAt", c.created_at AS "createdAt" FROM customers c`;
+const PAID_STATUSES = `'paid','accepted','preparing','ready','out_for_delivery','completed'`;
+
+const SELECT = `SELECT c.id, COALESCE(c.phone, lo.customer_phone) AS phone, c.name, c.email, c.is_blocked AS "isBlocked", c.block_reason AS "blockReason",
+  COALESCE(os.order_count, 0)::int AS "orderCount", COALESCE(os.total_spend, 0)::bigint AS "totalSpend", os.last_order_at AS "lastOrderAt", c.created_at AS "createdAt"
+  FROM customers c
+  LEFT JOIN LATERAL (
+    SELECT COUNT(*)::int AS order_count, COALESCE(SUM(o.total), 0)::bigint AS total_spend, MAX(o.created_at) AS last_order_at
+    FROM orders o WHERE o.customer_id = c.id AND o.status IN (${PAID_STATUSES})
+  ) os ON true
+  LEFT JOIN LATERAL (
+    SELECT o.customer_phone FROM orders o WHERE o.customer_id = c.id ORDER BY o.created_at DESC LIMIT 1
+  ) lo ON true`;
 
 export class CustomerRepository {
   static Instance = new CustomerRepository();
@@ -69,7 +79,7 @@ export class CustomerRepository {
     const where = [`c.organization_id = ${p.add(organizationId)}`];
     if (f.search) {
       const s = p.add(likePattern(f.search));
-      where.push(`(c.phone ILIKE ${s} OR c.name ILIKE ${s} OR c.email ILIKE ${s})`);
+      where.push(`(COALESCE(c.phone, lo.customer_phone) ILIKE ${s} OR c.name ILIKE ${s} OR c.email ILIKE ${s})`);
     }
     if (f.blocked !== undefined) where.push(`c.is_blocked = ${p.add(f.blocked)}`);
     if (f.branchIds) where.push(`EXISTS (SELECT 1 FROM orders so WHERE so.customer_id = c.id AND so.branch_id = ANY(${p.add(f.branchIds)}::uuid[]))`);
