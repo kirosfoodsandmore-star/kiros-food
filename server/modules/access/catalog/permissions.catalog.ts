@@ -27,6 +27,8 @@ export const PERMISSIONS = [
   { code: "menu.view", category: "Menu", label: "See menus, categories, items and option groups" },
   { code: "menu.edit", category: "Menu", label: "Create and edit menus, categories, items, photos and option groups" },
   { code: "menu.edit_prices", category: "Menu", label: "Change item prices and option price deltas" },
+  { code: "menu.export", category: "Menu", label: "Download menu items and prices as an Excel sheet" },
+  { code: "menu.import", category: "Menu", label: "Import an Excel sheet to bulk-update menu items and prices", ownerOnlyDefault: true },
 
   // ── Availability ───────────────────────────────────────────────────────────
   { code: "availability.view", category: "Availability", label: "See what is sold out per branch" },

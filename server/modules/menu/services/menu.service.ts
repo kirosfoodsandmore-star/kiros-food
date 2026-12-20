@@ -395,7 +395,7 @@ export class MenuService {
    * affected menu version so the storefront refreshes automatically.
    */
   async importChanges(actor: Actor, data: ImportMenuBody): Promise<{ itemsUpdated: number; itemsCreated: number; optionsUpdated: number }> {
-    assertPermission(actor, "menu.edit");
+    assertPermission(actor, "menu.import");
     const canPrice = can(actor, "menu.edit_prices");
     const orgId = actor.organizationId;
 

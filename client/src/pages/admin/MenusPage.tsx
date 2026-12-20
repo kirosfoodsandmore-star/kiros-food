@@ -38,6 +38,8 @@ export default function MenusPage() {
   const fmt = useAdminCurrency()
   const { can, session } = useAuth()
   const edit = can("menu.edit")
+  const canExport = can("menu.export")
+  const canImport = can("menu.import")
   const m = useMenuMutations()
   const { data: menus, isLoading } = useMenus()
   const [menuId, setMenuId] = usePersistedState<string>("kiros.admin.menu", "")
@@ -109,12 +111,12 @@ export default function MenusPage() {
         description="Menus hold categories; categories hold items. Edits reach the storefront within a minute."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {menus && menus.length > 0 ? (
+            {canExport && menus && menus.length > 0 ? (
               <Button variant="outline" loading={exporting} onClick={() => void downloadExcel()} data-cy="menu-export-xlsx">
                 <Download /> Download Excel
               </Button>
             ) : null}
-            {edit && menus && menus.length > 0 ? (
+            {canImport && menus && menus.length > 0 ? (
               <Button variant="outline" onClick={() => setImportOpen(true)} data-cy="menu-import-xlsx">
                 <FileUp /> Import Excel
               </Button>
