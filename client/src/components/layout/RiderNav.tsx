@@ -5,9 +5,9 @@ import { NavLink } from "react-router-dom"
 import { OnDutySwitch } from "@/components/rider/OnDutySwitch"
 import { useMyDeliveries } from "@/hooks/useAdminOrders"
 import { plural } from "@/lib/utils"
-import { CountBadge, linkClass } from "./AdminNav"
+import { compactLinkClass, CountBadge, linkClass } from "./AdminNav"
 
-export function RiderNav({ onNavigate }: { onNavigate?: () => void }) {
+export function RiderNav({ onNavigate, compact = false }: { onNavigate?: () => void; compact?: boolean }) {
   const { data: active } = useMyDeliveries()
   const waiting = active?.length ?? 0
   const items = [
@@ -15,6 +15,22 @@ export function RiderNav({ onNavigate }: { onNavigate?: () => void }) {
     { to: "/rider/done", label: "Delivered", icon: CheckCircle2, end: false, cy: "rider-nav-done" },
     { to: "/rider/account", label: "My account", icon: User, end: false, cy: "rider-nav-account" },
   ]
+  if (compact) {
+    return (
+      <nav className="flex flex-col items-center gap-1 p-2" data-cy="rider-nav">
+        {items.map((i) => (
+          <NavLink key={i.to} to={i.to} end={i.end} onClick={onNavigate} className={compactLinkClass} title={i.label} aria-label={i.label} data-cy={i.cy}>
+            <i.icon className="size-4" />
+            {i.to === "/rider" && waiting > 0 ? (
+              <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground" data-cy="nav-badge">
+                {waiting > 99 ? "99+" : waiting}
+              </span>
+            ) : null}
+          </NavLink>
+        ))}
+      </nav>
+    )
+  }
   return (
     <nav className="flex flex-col gap-0.5 p-2" data-cy="rider-nav">
       <OnDutySwitch variant="compact" className="mx-0 mb-2" />

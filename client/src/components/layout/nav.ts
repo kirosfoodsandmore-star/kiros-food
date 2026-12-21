@@ -59,7 +59,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { to: "/admin/reports", label: "Sales reports", icon: BarChart3, anyOf: ["reports.view"], cy: "nav-reports" },
       { to: "/admin/analytics", label: "Analytics", icon: TrendingUp, anyOf: ["finance.view"], cy: "nav-analytics" },
       { to: "/admin/finance", label: "Capital & expenses", icon: Wallet, anyOf: ["finance.view"], cy: "nav-finance" },
-      { to: "/admin/sales", label: "Record sales", icon: HandCoins, anyOf: ["finance.record_sales"], hideIf: "finance.view", cy: "nav-record-sales" },
+      { to: "/admin/sales", label: "Record sales", icon: HandCoins, anyOf: ["finance.record_sales"], hideIf: "finance.manage", cy: "nav-record-sales" },
     ],
   },
   {

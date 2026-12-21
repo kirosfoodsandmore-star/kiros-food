@@ -11,6 +11,7 @@ import { cn, plural } from "@/lib/utils"
 import { NAV_SECTIONS, type NavItem } from "./nav"
 
 export const linkClass = ({ isActive }: { isActive: boolean }) => cn("flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-muted", isActive && "bg-primary/10 font-medium text-primary")
+export const compactLinkClass = ({ isActive }: { isActive: boolean }) => cn("relative flex items-center justify-center rounded-lg p-2.5 text-sm hover:bg-muted", isActive && "bg-primary/10 font-medium text-primary")
 
 /** A small count pill. Past 99 it just says 99+. */
 export function CountBadge({ count, label, className }: { count: number; label: string; className?: string }) {
@@ -22,7 +23,7 @@ export function CountBadge({ count, label, className }: { count: number; label: 
   )
 }
 
-export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
+export function AdminNav({ onNavigate, compact = false }: { onNavigate?: () => void; compact?: boolean }) {
   const { session, can, canAny } = useAuth()
   const { pathname } = useLocation()
   const [collapsed, setCollapsed] = usePersistedState<Record<string, boolean>>("kiros.admin.nav.collapsed", {})
@@ -51,6 +52,20 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
   const collapsible = sections.filter((s) => s.label)
   const anyOpen = collapsible.some((s) => !collapsed[s.id])
   const toggleAll = () => setCollapsed((c) => ({ ...c, ...Object.fromEntries(collapsible.map((s) => [s.id, anyOpen])) }))
+
+  if (compact) {
+    return (
+      <nav className="flex flex-col items-center gap-1 p-2" data-cy="admin-nav">
+        {sections.map((s, idx) => (
+          <div key={s.id} className={cn("flex w-full flex-col gap-0.5", idx > 0 && "mt-1 border-t pt-2")} data-cy={`nav-section-${s.id}`}>
+            {s.items.map((i) => (
+              <NavItemLink key={i.to} item={i} count={counts[i.to]} onNavigate={onNavigate} compact />
+            ))}
+          </div>
+        ))}
+      </nav>
+    )
+  }
 
   return (
     <nav className="flex flex-col gap-1 p-2" data-cy="admin-nav">
@@ -110,9 +125,21 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
-function NavItemLink({ item, count, onNavigate }: { item: NavItem; count?: { n: number; label: string }; onNavigate?: () => void }) {
+function NavItemLink({ item, count, onNavigate, compact = false }: { item: NavItem; count?: { n: number; label: string }; onNavigate?: () => void; compact?: boolean }) {
   const { can } = useAuth()
   const label = item.labelUnless && !can(item.labelUnless.permission) ? item.labelUnless.label : item.label
+  if (compact) {
+    return (
+      <NavLink to={item.to} end={item.to === "/admin"} onClick={onNavigate} className={compactLinkClass} title={label} aria-label={label} data-cy={item.cy}>
+        <item.icon className="size-4" />
+        {count && count.n > 0 ? (
+          <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground" data-cy="nav-badge">
+            {count.n > 99 ? "99+" : count.n}
+          </span>
+        ) : null}
+      </NavLink>
+    )
+  }
   return (
     <NavLink to={item.to} end={item.to === "/admin"} onClick={onNavigate} className={linkClass} data-cy={item.cy}>
       <item.icon className="size-4" />

@@ -1,7 +1,7 @@
 // Portal shell: collapsible sidebar (sheet on mobile), top bar with the restaurant name, theme toggle and account menu.
 // Connects the staff socket and plays a sound on new orders. The rider portal uses the same shell with the rider's own
 // sidebar (portal="rider"), so riders and admins get the same layout without the rider ever seeing admin screens.
-import { ExternalLink, LogOut, Menu as MenuIcon, User, Volume2, VolumeX } from "lucide-react"
+import { ExternalLink, LogOut, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, User, Volume2, VolumeX } from "lucide-react"
 import { Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom"
 import { toast } from "sonner"
@@ -20,7 +20,7 @@ import { useSocketEvent } from "@/hooks/useSocketEvent"
 import { armChime, playChime } from "@/lib/chime"
 import { refreshPush } from "@/lib/push"
 import { connectSocket } from "@/lib/socket"
-import { initials } from "@/lib/utils"
+import { initials, cn } from "@/lib/utils"
 import type { OrderSummary } from "@/types/store.types"
 import { AdminNav } from "./AdminNav"
 import { RiderNav } from "./RiderNav"
@@ -30,6 +30,7 @@ export default function AdminLayout({ portal = "admin" }: { portal?: "admin" | "
   const { session, signOut, canAny } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = usePersistedState("kiros.admin.sidebar.collapsed", false)
   const [sound, setSound] = usePersistedState("kiros.admin.sound", true)
   const soundRef = useRef(sound)
   soundRef.current = sound
@@ -102,7 +103,8 @@ export default function AdminLayout({ portal = "admin" }: { portal?: "admin" | "
   // The sidebar's order count has to move on every page, not only the ones that list orders.
   useLiveOrderInvalidation()
 
-  const nav = rider ? <RiderNav onNavigate={() => setOpen(false)} /> : <AdminNav onNavigate={() => setOpen(false)} />
+  const desktopNav = rider ? <RiderNav compact={sidebarCollapsed} /> : <AdminNav compact={sidebarCollapsed} />
+  const mobileNav = rider ? <RiderNav onNavigate={() => setOpen(false)} /> : <AdminNav onNavigate={() => setOpen(false)} />
 
   const brand = (
     <BrandLogo slug={session?.restaurant.slug} logoUrl={session?.restaurant.logoUrl} name={session?.restaurant.name} />
@@ -112,20 +114,53 @@ export default function AdminLayout({ portal = "admin" }: { portal?: "admin" | "
   // the header is sticky, and the desktop sidebar is pinned to the viewport with its own scroll area.
   return (
     <div className="flex min-h-dvh">
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-card lg:flex print:hidden!" data-cy={rider ? "rider-sidebar" : "admin-sidebar"}>
-        <div className="flex h-14 shrink-0 items-center gap-2 border-b px-4 font-display font-semibold">{brand}</div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-thin">{nav}</div>
+      <aside
+        className={cn(
+          "sticky top-0 hidden h-dvh shrink-0 flex-col border-r bg-card transition-[width] duration-200 motion-reduce:transition-none lg:flex print:hidden!",
+          sidebarCollapsed ? "w-16" : "w-60"
+        )}
+        data-cy={rider ? "rider-sidebar" : "admin-sidebar"}
+        data-collapsed={sidebarCollapsed ? "true" : "false"}
+      >
+        <div className={cn("flex h-14 shrink-0 items-center border-b font-display font-semibold", sidebarCollapsed ? "justify-center px-2" : "gap-2 px-4")}>
+          {sidebarCollapsed ? (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(false)}
+              className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              aria-label="Expand sidebar"
+              title="Expand sidebar"
+              data-cy="sidebar-expand"
+            >
+              <PanelLeftOpen className="size-4" />
+            </button>
+          ) : (
+            brand
+          )}
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-thin">{desktopNav}</div>
       </aside>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="left" className="p-0" aria-describedby={undefined} data-cy={rider ? "rider-nav-drawer" : "admin-nav-drawer"}>
           <SheetTitle className="flex h-14 shrink-0 items-center gap-2 border-b px-4 text-base">{brand}</SheetTitle>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-thin">{nav}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-thin">{mobileNav}</div>
         </SheetContent>
       </Sheet>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-card/95 px-3 backdrop-blur sm:px-5 print:hidden!" data-cy={rider ? "rider-header" : "admin-header"}>
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open navigation" data-cy="admin-nav-toggle">
             <MenuIcon />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="hidden lg:inline-flex"
+            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            data-cy="sidebar-collapse-toggle"
+          >
+            {sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
           </Button>
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2 truncate font-display font-semibold">

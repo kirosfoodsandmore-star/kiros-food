@@ -30,8 +30,10 @@ import { useBranches } from "@/hooks/useAdminBranches"
 import { useDebouncedSearch } from "@/hooks/useDebounce"
 import { useFinanceAnalytics, useFinanceCatalog, useFinanceEntries, useFinanceMutations } from "@/hooks/useFinance"
 import { useAdminCurrency } from "@/hooks/useFormatters"
-import { itemsSummary, KIND_LABELS, KIND_SIGN, PAYMENT_METHOD_LABELS } from "@/lib/finance"
+import { itemsSummary, KIND_LABELS, KIND_SIGN, PAYMENT_METHOD_LABELS, salesDay } from "@/lib/finance"
 import type { FinanceEntry, FinanceKind } from "@/types/finance.types"
+
+const SALES_ONLY: FinanceKind[] = ["income"]
 
 type Tab = "all" | FinanceKind
 const TABS: Array<[Tab, string]> = [["all", "Everything"], ["expense", "Expenses"], ["capital", "Capital in"], ["income", "Other income"], ["withdrawal", "Money out"]]
@@ -39,11 +41,17 @@ const KIND_BADGE: Record<FinanceKind, "danger" | "success" | "info" | "warning">
 
 export default function FinancePage() {
   const fmt = useAdminCurrency()
-  const { can } = useAuth()
+  const { session, can } = useAuth()
   const manage = can("finance.manage")
+  const recordSales = can("finance.record_sales")
+  const salesOnly = !manage && recordSales
   const catalog = useFinanceCatalog()
   const { data: branches } = useBranches()
   const m = useFinanceMutations()
+  const tz = session?.restaurant.timezone ?? "Africa/Lagos"
+  const startsHour = catalog.data?.salesDayStartsHour ?? 6
+  const currentDay = salesDay(new Date(), tz, startsHour)
+  const mayChange = (e: FinanceEntry) => manage || (recordSales && e.kind === "income" && e.createdBy === session?.user.id && salesDay(e.createdAt, tz, startsHour) === currentDay)
 
   const [tab, setTab] = useState<Tab>("all")
   const [category, setCategory] = useState("")
@@ -92,7 +100,11 @@ export default function FinancePage() {
             <Button variant="outline" onClick={() => setBudgets(true)} data-cy="finance-budgets"><Target /> Budgets</Button>
             {can("reports.export") ? <Button variant="outline" onClick={() => FinanceEndpoints.exportEntries(params, `kiros-books-${format(new Date(), "yyyy-MM-dd")}.xlsx`).catch(() => toast.error("Download failed"))} data-cy="finance-export"><FileSpreadsheet /> Excel</Button> : null}
             {manage ? <Button variant="outline" onClick={() => setImporting(true)} data-cy="finance-import"><FileUp /> Import</Button> : null}
-            {manage ? <Button onClick={() => setDialog({ open: true, kind: tab === "all" ? "expense" : tab })} data-cy="finance-new"><Plus /> Record</Button> : null}
+            {manage ? (
+              <Button onClick={() => setDialog({ open: true, kind: tab === "all" ? "expense" : tab })} data-cy="finance-new"><Plus /> Record</Button>
+            ) : recordSales ? (
+              <Button onClick={() => setDialog({ open: true, kind: "income" })} data-cy="finance-new"><Plus /> Record a sale</Button>
+            ) : null}
           </>
         }
       />
@@ -129,6 +141,10 @@ export default function FinancePage() {
                 <Button onClick={() => setDialog({ open: true, kind: "capital" })}><Landmark /> Record starting capital</Button>
                 <Button variant="outline" onClick={() => setDialog({ open: true, kind: "expense" })}><Receipt /> Record an expense</Button>
                 <Button variant="outline" onClick={() => setImporting(true)}><FileUp /> Import from Excel</Button>
+              </div>
+            ) : recordSales ? (
+              <div className="flex flex-col justify-center gap-2">
+                <Button onClick={() => setDialog({ open: true, kind: "income" })}><Plus /> Record a sale</Button>
               </div>
             ) : null}
           </CardContent>
@@ -178,7 +194,7 @@ export default function FinancePage() {
                     <span>{catalog.label(e.category)}</span>
                     <span>· {branchName(e.branchId)}</span>
                   </div>
-                  {manage ? (
+                  {mayChange(e) ? (
                     <div className="flex shrink-0">
                       <Button variant="ghost" size="icon-sm" onClick={() => setDialog({ open: true, entry: e })} aria-label="Edit"><Pencil /></Button>
                       <Button variant="ghost" size="icon-sm" onClick={() => setDel(e)} aria-label="Delete"><Trash2 className="text-destructive" /></Button>
@@ -191,7 +207,7 @@ export default function FinancePage() {
           <div className="hidden md:block">
           <Table>
             <TableHeader>
-              <TableRow><TableHead>Date</TableHead><TableHead>Description</TableHead><TableHead>Category</TableHead><TableHead className="hidden md:table-cell">Branch</TableHead><TableHead className="hidden lg:table-cell">Paid by</TableHead><TableHead className="text-right">Amount</TableHead>{manage ? <TableHead /> : null}</TableRow>
+              <TableRow><TableHead>Date</TableHead><TableHead>Description</TableHead><TableHead>Category</TableHead><TableHead className="hidden md:table-cell">Branch</TableHead><TableHead className="hidden lg:table-cell">Paid by</TableHead><TableHead className="text-right">Amount</TableHead>{manage || recordSales ? <TableHead /> : null}</TableRow>
             </TableHeader>
             <TableBody>
               {entries.map((e) => (
@@ -216,10 +232,14 @@ export default function FinancePage() {
                       <Money value={e.amount} fmt={fmt} />
                     </span>
                   </TableCell>
-                  {manage ? (
+                  {manage || recordSales ? (
                     <TableCell className="text-right whitespace-nowrap">
-                      <Button variant="ghost" size="icon-sm" onClick={() => setDialog({ open: true, entry: e })} aria-label="Edit"><Pencil /></Button>
-                      <Button variant="ghost" size="icon-sm" onClick={() => setDel(e)} aria-label="Delete"><Trash2 className="text-destructive" /></Button>
+                      {mayChange(e) ? (
+                        <>
+                          <Button variant="ghost" size="icon-sm" onClick={() => setDialog({ open: true, entry: e })} aria-label="Edit"><Pencil /></Button>
+                          <Button variant="ghost" size="icon-sm" onClick={() => setDel(e)} aria-label="Delete"><Trash2 className="text-destructive" /></Button>
+                        </>
+                      ) : null}
                     </TableCell>
                   ) : null}
                 </TableRow>
@@ -235,7 +255,7 @@ export default function FinancePage() {
       )}
       <Pagination meta={res?.meta} onPageChange={setPage} />
 
-      <EntryDialog open={dialog.open} onOpenChange={(o) => setDialog((d) => ({ ...d, open: o }))} entry={dialog.entry} defaultKind={dialog.kind} />
+      <EntryDialog open={dialog.open} onOpenChange={(o) => setDialog((d) => ({ ...d, open: o }))} entry={dialog.entry} defaultKind={salesOnly ? "income" : dialog.kind} kinds={salesOnly ? SALES_ONLY : undefined} title={salesOnly && !dialog.entry ? "Record a sale" : undefined} />
       <ImportDialog open={importing} onOpenChange={setImporting} />
       <BudgetsDialog open={budgets} onOpenChange={setBudgets} readOnly={!manage} />
       <PartiesDialog open={partiesOpen} onOpenChange={setPartiesOpen} manage={manage} />
