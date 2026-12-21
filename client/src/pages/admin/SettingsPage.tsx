@@ -17,7 +17,7 @@ import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/contexts/AuthContext"
-import { useBranches } from "@/hooks/useAdminBranches"
+import { useBranches, useBranchMutations } from "@/hooks/useAdminBranches"
 import { usePaymentSettings, useRestaurantSettings, useSettingsMutations } from "@/hooks/useAdminSettings"
 import { useStaffList, useStaffMutations } from "@/hooks/useStaff"
 import { currencySymbolFor } from "@/lib/regional"
@@ -55,10 +55,29 @@ type BrandForm = {
 function BrandSettings() {
   const { can } = useAuth()
   const manage = can("settings.manage")
+  const canEditBranches = can("branches.edit")
   const { data: r } = useRestaurantSettings()
   const m = useSettingsMutations()
   const { data: branches } = useBranches()
+  const branchM = useBranchMutations()
   const [form, setForm] = useState<BrandForm | null>(null)
+  const [togglingDelivery, setTogglingDelivery] = useState(false)
+  const activeBranches = (branches ?? []).filter((b) => b.isActive)
+  const deliveryOn = activeBranches.some((b) => b.deliveryEnabled)
+  const toggleAllDelivery = async (next: boolean) => {
+    if (activeBranches.length === 0) return
+    setTogglingDelivery(true)
+    try {
+      for (const b of activeBranches) {
+        await branchM.update.mutateAsync({ id: b.id, body: next ? { deliveryEnabled: true } : { deliveryEnabled: false, pickupEnabled: true } })
+      }
+      toast.success(next ? "Delivery turned on" : "Delivery turned off — storefront is now pickup only")
+    } catch (e) {
+      toast.error((e as Error).message)
+    } finally {
+      setTogglingDelivery(false)
+    }
+  }
   useEffect(() => {
     if (r) setForm({ name: r.name, slug: r.slug, tagline: r.tagline ?? "", phone: r.phone ?? "", email: r.email ?? "", address: r.address ?? "", currencyCode: r.currencyCode, currencySymbol: r.currencySymbol, currencyDecimals: r.currencyDecimals, timezone: r.timezone, orderPrefix: r.orderPrefix, notifyStaffNewOrders: r.notifyStaffNewOrders, notifyCustomersByEmail: r.notifyCustomersByEmail, defaultBranchId: r.defaultBranchId ?? AUTO_BRANCH, showBranches: r.showBranches, metaPixelId: r.metaPixelId ?? "", instagram: r.socialLinks?.instagram ?? "", facebook: r.socialLinks?.facebook ?? "", tiktok: r.socialLinks?.tiktok ?? "", whatsapp: r.socialLinks?.whatsapp ?? "" })
   }, [r])
@@ -89,6 +108,15 @@ function BrandSettings() {
               <span className="block text-muted-foreground">Lets customers see and choose a branch: the branch picker, branch names, opening status and the branch list. Off hides all of it and everyone orders from the branch below.</span>
             </span>
           </label>
+          {canEditBranches && activeBranches.length > 0 ? (
+            <label className="flex items-start gap-3 rounded-xl border p-3 text-sm" data-cy="settings-delivery-row">
+              <Switch className="mt-0.5" checked={deliveryOn} disabled={togglingDelivery} onCheckedChange={(v) => void toggleAllDelivery(v)} data-cy="settings-delivery-enabled" />
+              <span>
+                <span className="block font-medium">Accept delivery orders</span>
+                <span className="block text-muted-foreground">Turn off when no riders are available so customers only see Pickup at checkout. Applies immediately across active branches (you can also set it per branch under Branches → Delivery zones).</span>
+              </span>
+            </label>
+          ) : null}
           <Field
             label={form.showBranches ? "Branch shown to new visitors" : "Branch customers order from"}
             hint={form.showBranches ? "First-time visitors see this branch's menu until they choose another. If it is closed or paused, an open branch is shown instead." : "Branches are hidden from customers, so everyone is served from this branch. Leave it on Automatic to use the first open branch. If the branch you pick is paused, an open one is used instead."}

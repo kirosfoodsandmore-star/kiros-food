@@ -15,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Field } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useAuth } from "@/contexts/AuthContext"
 import { useBranch, useBranchMutations } from "@/hooks/useAdminBranches"
@@ -184,6 +185,31 @@ export default function BranchDetailPage() {
           <Card>
             <CardHeader className="flex-row items-center justify-between"><CardTitle>Delivery zones</CardTitle>{edit ? <Button size="sm" onClick={() => setZoneDialog({ open: true })} data-cy="zone-new"><Plus /> Add zone</Button> : null}</CardHeader>
             <CardContent className="space-y-3">
+              {edit ? (
+                <label className="flex items-start gap-3 rounded-xl border p-3 text-sm" data-cy="branch-delivery-toggle-row">
+                  <Switch
+                    className="mt-0.5"
+                    checked={branch.deliveryEnabled}
+                    disabled={m.update.isPending}
+                    onCheckedChange={(v) => {
+                      if (!v && !branch.pickupEnabled) {
+                        toast.error("Turn on Pickup first (Edit details) before turning off delivery")
+                        return
+                      }
+                      m.update.mutate(
+                        { id: branch.id, body: { deliveryEnabled: v } },
+                        { onSuccess: () => toast.success(v ? "Delivery turned on for this branch" : "Delivery turned off — customers will see pickup only"), onError: fail }
+                      )
+                    }}
+                    data-cy="branch-delivery-toggle"
+                  />
+                  <span>
+                    <span className="block font-medium">Accept delivery orders</span>
+                    <span className="block text-muted-foreground">Turn this off whenever no riders are available. Customers will automatically see Pickup only until you turn it back on.</span>
+                  </span>
+                </label>
+              ) : null}
+              {!branch.deliveryEnabled ? <p className="rounded-lg bg-warning/10 p-3 text-sm text-warning" role="status">Delivery is currently turned off for this branch. Customers can only place pickup orders.</p> : null}
               {branch.lat === null ? <p className="rounded-lg bg-warning/10 p-3 text-sm text-warning" role="status">Set this branch's location first (Location tab). Delivery distances are measured from its map pin, so zones can't work without it.</p> : null}
               {branch.zones.length === 0 ? (
                 <div className="space-y-3 rounded-lg border border-dashed p-5 text-center">

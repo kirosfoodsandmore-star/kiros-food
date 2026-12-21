@@ -1,6 +1,7 @@
 // Server-side carts. Every call returns the fully repriced cart with line warnings, delivery quote,
 // promo result and the list of checkout blockers. The anonymous token (X-Cart-Token) identifies the
 // cart; the client stores it in the browser.
+import type { Fulfilment } from "../../../config/constants";
 import { CART_TTL_DAYS } from "../../../config/constants";
 import { AppError } from "../../../shared/errors/AppError";
 import type { CustomerActor } from "../../../shared/types/actor";
@@ -34,6 +35,13 @@ export class CartService {
     return cart;
   }
 
+  /** Pick an enabled fulfilment when the requested one is turned off at this branch. */
+  private resolveFulfilment(requested: Fulfilment, branch: { deliveryEnabled: boolean; pickupEnabled: boolean }): Fulfilment {
+    if (requested === "delivery" && !branch.deliveryEnabled && branch.pickupEnabled) return "pickup";
+    if (requested === "pickup" && !branch.pickupEnabled && branch.deliveryEnabled) return "delivery";
+    return requested;
+  }
+
   async create(organizationId: string, data: CreateCartInput, customer?: CustomerActor | null): Promise<CartDTO> {
     const { branch } = await this.branches.loadForOrdering(organizationId, data.branchId);
     const menuId = data.menuId ?? branch.menuIds[0] ?? null;
@@ -44,7 +52,7 @@ export class CartService {
       menuId,
       tokenHash: hashToken(token),
       customerId: customer?.id ?? null,
-      fulfilment: data.fulfilment,
+      fulfilment: this.resolveFulfilment(data.fulfilment, branch),
       scheduledFor: null,
       promoCode: null,
       deliveryAddress: null,
@@ -134,7 +142,7 @@ export class CartService {
     const cart = await this.load(organizationId, id, token, customer);
     const { branch } = await this.branches.loadForOrdering(organizationId, branchId);
     const nextMenu = menuId ?? (cart.menuId && branch.menuIds.includes(cart.menuId) ? cart.menuId : (branch.menuIds[0] ?? null));
-    await this.carts.update(cart.id, { branchId, menuId: nextMenu, scheduledFor: null, expiresAt: ttl() });
+    await this.carts.update(cart.id, { branchId, menuId: nextMenu, fulfilment: this.resolveFulfilment(cart.fulfilment, branch), scheduledFor: null, expiresAt: ttl() });
     return this.view((await this.carts.findById(organizationId, cart.id))!, customer);
   }
 

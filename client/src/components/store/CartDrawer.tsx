@@ -72,8 +72,22 @@ export function CartDrawer() {
     if (Object.keys(patch).length > 0) update.mutate(patch)
   }, [debouncedPhone, debouncedAddress]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // If the branch turned off the bag's current fulfilment (e.g. delivery paused with no riders), switch automatically to the enabled one.
+  useEffect(() => {
+    if (!cart || !isOpen || setFulfilment.isPending) return
+    if (cart.fulfilment === "delivery" && !cart.branch.deliveryEnabled && cart.branch.pickupEnabled) setFulfilment.mutate("pickup")
+    else if (cart.fulfilment === "pickup" && !cart.branch.pickupEnabled && cart.branch.deliveryEnabled) setFulfilment.mutate("delivery")
+  }, [cart?.id, cart?.fulfilment, cart?.branch.deliveryEnabled, cart?.branch.pickupEnabled, isOpen]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const at = address?.lat != null && address.lng != null ? { lat: address.lat, lng: address.lng } : null
-  const { data: slots, isLoading: slotsLoading } = useSlots(slug, branchId, cart?.fulfilment ?? "delivery", cart?.fulfilment === "delivery" ? at : null, isOpen && Boolean(cart))
+  const effectiveFulfilment = cart
+    ? cart.fulfilment === "delivery" && !cart.branch.deliveryEnabled && cart.branch.pickupEnabled
+      ? "pickup"
+      : cart.fulfilment === "pickup" && !cart.branch.pickupEnabled && cart.branch.deliveryEnabled
+        ? "delivery"
+        : cart.fulfilment
+    : "delivery"
+  const { data: slots, isLoading: slotsLoading } = useSlots(slug, branchId, effectiveFulfilment, effectiveFulfilment === "delivery" ? at : null, isOpen && Boolean(cart))
   const { data: paymentMethods } = usePaymentMethods(slug, branchId, isOpen && Boolean(cart))
   const methods = paymentMethods?.methods ?? []
   useEffect(() => {
@@ -227,18 +241,28 @@ export function CartDrawer() {
               </Button>
 
               <section className="space-y-2">
-                <h3 className="text-sm font-semibold">Delivery or pickup</h3>
-                <div className="grid grid-cols-2 gap-2">
-                  {(["delivery", "pickup"] as const).map((f) => {
-                    const enabled = f === "delivery" ? cart.branch.deliveryEnabled : cart.branch.pickupEnabled
-                    return (
-                      <button key={f} type="button" disabled={!enabled} onClick={() => setFulfilment.mutate(f)} className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-50 ${cart.fulfilment === f ? "border-primary bg-secondary/50" : ""}`} data-cy={`fulfilment-${f}`}>
-                        {f === "delivery" ? <Bike className="size-4" /> : <StoreIcon className="size-4" />}
-                        {f === "delivery" ? "Delivery" : "Pickup"}
-                      </button>
-                    )
-                  })}
-                </div>
+                <h3 className="text-sm font-semibold">
+                  {cart.branch.deliveryEnabled && cart.branch.pickupEnabled
+                    ? "Delivery or pickup"
+                    : cart.branch.pickupEnabled
+                      ? "Pickup"
+                      : "Delivery"}
+                </h3>
+                {cart.branch.deliveryEnabled && cart.branch.pickupEnabled ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    {(["delivery", "pickup"] as const).map((f) => {
+                      const enabled = f === "delivery" ? cart.branch.deliveryEnabled : cart.branch.pickupEnabled
+                      return (
+                        <button key={f} type="button" disabled={!enabled} onClick={() => setFulfilment.mutate(f)} className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-50 ${cart.fulfilment === f ? "border-primary bg-secondary/50" : ""}`} data-cy={`fulfilment-${f}`}>
+                          {f === "delivery" ? <Bike className="size-4" /> : <StoreIcon className="size-4" />}
+                          {f === "delivery" ? "Delivery" : "Pickup"}
+                        </button>
+                      )
+                    })}
+                  </div>
+                ) : !cart.branch.deliveryEnabled && cart.branch.pickupEnabled ? (
+                  <p className="text-xs text-muted-foreground">Pickup only right now — delivery is currently turned off.</p>
+                ) : null}
                 {cart.fulfilment === "delivery" ? (
                   <AddressPicker value={address} onChange={setAddress} saved={session?.addresses} branch={branch} />
                 ) : (
