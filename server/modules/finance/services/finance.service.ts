@@ -17,6 +17,7 @@ import type { Catalog } from "../domain/catalog";
 import type { FinanceKind } from "../catalog/finance.catalog";
 import { CategoryService } from "./category.service";
 import type { FinanceEntry } from "../entities/financeEntry.entity";
+import type { SaleItemOption } from "../entities/financeEntryItem.entity";
 import { FinanceRepository, type NewEntry } from "../repositories/finance.repository";
 import { salesDayOf, SALES_DAY_STARTS_HOUR } from "../domain/salesDay";
 import { joinNames, PartyRepository, type EntryPartyLine } from "../repositories/party.repository";
@@ -27,12 +28,12 @@ import type { BudgetRow, EntryBody, ListEntriesQuery, PartyBody, PartyLineBody, 
 export type FinanceEntryDTO = Omit<FinanceEntry, "organizationId" | "deletedAt" | "organization"> & {
   /** Who it was paid to / received from, with each one's share (adds up to amount). Empty when nobody was named. */
   parties: Array<{ partyId: string; name: string; amount: number }>;
-  /** What was sold (offline sales): menu items with quantity and the price charged each. Empty when not itemised. */
-  items: Array<{ itemId: string | null; name: string; categoryName: string | null; quantity: number; unitPrice: number }>;
+  /** What was sold (offline sales): menu items with quantity, options, and the price charged each. Empty when not itemised. */
+  items: Array<{ itemId: string | null; name: string; categoryName: string | null; quantity: number; unitPrice: number; options: SaleItemOption[] }>;
 };
 
 interface ResolvedItems {
-  lines: Array<{ itemId: string | null; name: string; categoryName: string | null; quantity: number; unitPrice: number }>;
+  lines: Array<{ itemId: string | null; name: string; categoryName: string | null; quantity: number; unitPrice: number; options: SaleItemOption[] }>;
 }
 
 interface ResolvedParties {
@@ -45,7 +46,7 @@ export function toEntryDTO(e: FinanceEntry, lines: EntryPartyLine[] = [], items:
   return {
     ...rest,
     parties: lines.map((l) => ({ partyId: l.partyId, name: l.name, amount: l.amount })),
-    items: items.map((i) => ({ itemId: i.itemId, name: i.name, categoryName: i.categoryName, quantity: i.quantity, unitPrice: i.unitPrice })),
+    items: items.map((i) => ({ itemId: i.itemId, name: i.name, categoryName: i.categoryName, quantity: i.quantity, unitPrice: i.unitPrice, options: i.options ?? [] })),
   };
 }
 
@@ -288,7 +289,13 @@ export class FinanceService {
    */
   private async resolveItems(actor: Actor, rows: Array<{ kind: string; amount: number; items?: SaleItemLineBody[] }>, tx: Tx): Promise<Array<ResolvedItems | null>> {
     const ids = [...new Set(rows.flatMap((r) => (r.items ?? []).flatMap((l) => (l.itemId ? [l.itemId] : []))))];
-    const known = new Map((await this.saleItems.findItems(actor.organizationId, ids, tx)).map((i) => [i.id, i]));
+    const optIds = [...new Set(rows.flatMap((r) => (r.items ?? []).flatMap((l) => l.optionIds ?? [])))];
+    const [foundItems, foundOptions] = await Promise.all([
+      this.saleItems.findItems(actor.organizationId, ids, tx),
+      this.saleItems.findOptions(actor.organizationId, optIds, tx),
+    ]);
+    const known = new Map(foundItems.map((i) => [i.id, i]));
+    const knownOpts = new Map(foundOptions.map((o) => [o.optionId, o]));
     const row = (i: number) => (rows.length > 1 ? `Row ${i + 1}: ` : "");
     return rows.map((r, i) => {
       if (!r.items) return null;
@@ -297,7 +304,15 @@ export class FinanceService {
         const menuItem = l.itemId ? known.get(l.itemId) : undefined;
         const name = menuItem?.name ?? l.name;
         if (!name) throw AppError.badRequest(`${row(i)}one of the items is no longer on the menu; choose it again`);
-        return { itemId: menuItem?.id ?? null, name, categoryName: menuItem?.category ?? null, quantity: l.quantity, unitPrice: l.unitPrice };
+        const seenOpt = new Set<string>();
+        const options: SaleItemOption[] = [];
+        for (const oid of l.optionIds ?? []) {
+          if (seenOpt.has(oid)) continue;
+          seenOpt.add(oid);
+          const opt = knownOpts.get(oid);
+          if (opt) options.push(opt);
+        }
+        return { itemId: menuItem?.id ?? null, name, categoryName: menuItem?.category ?? null, quantity: l.quantity, unitPrice: l.unitPrice, options };
       });
       const total = lines.reduce((s, l) => s + l.quantity * l.unitPrice, 0);
       if (lines.length && total !== r.amount) throw AppError.badRequest(`${row(i)}the items add up to ${formatMoney(total)}, but the total is ${formatMoney(r.amount)}`);

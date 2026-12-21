@@ -19,7 +19,7 @@ export interface ExportInput {
   /** Each entry's split between vendors / customers. An entry split between several gets one row per person. */
   lines: Array<{ entryId: string; name: string; amount: number }>;
   /** Items sold on offline sales; they get their own sheet. */
-  items: Array<{ entryId: string; name: string; quantity: number; unitPrice: number }>;
+  items: Array<{ entryId: string; name: string; quantity: number; unitPrice: number; options?: Array<{ name: string }> }>;
   branchName: (id: string | null) => string;
   restaurant: string;
   /** Human-readable filters, e.g. [["Period", "1 Jan 2025 – 31 Jan 2025"], ["Type", "Expenses"]]. */
@@ -97,6 +97,7 @@ export async function buildEntriesWorkbook(input: ExportInput): Promise<Buffer> 
       { header: "Date", key: "date", width: 13, style: { numFmt: "dd/mm/yyyy" } },
       { header: "Sale", key: "sale", width: 30 },
       { header: "Item", key: "item", width: 30 },
+      { header: "Options", key: "options", width: 34 },
       { header: "Quantity", key: "qty", width: 10 },
       { header: "Unit price (₦)", key: "price", width: 16, style: { numFmt: MONEY } },
       { header: "Total (₦)", key: "total", width: 16, style: { numFmt: MONEY } },
@@ -105,7 +106,16 @@ export async function buildEntriesWorkbook(input: ExportInput): Promise<Buffer> 
     for (const l of input.items) {
       const e = byId.get(l.entryId);
       if (!e) continue;
-      it.addRow({ date: utcDate(e.entryDate), sale: e.title, item: l.name, qty: l.quantity, price: naira(l.unitPrice), total: naira(l.quantity * l.unitPrice), branch: e.branchId ? input.branchName(e.branchId) : "" });
+      it.addRow({
+        date: utcDate(e.entryDate),
+        sale: e.title,
+        item: l.name,
+        options: (l.options ?? []).map((o) => o.name).join(", "),
+        qty: l.quantity,
+        price: naira(l.unitPrice),
+        total: naira(l.quantity * l.unitPrice),
+        branch: e.branchId ? input.branchName(e.branchId) : "",
+      });
     }
     header(it);
   }

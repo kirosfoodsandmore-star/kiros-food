@@ -203,7 +203,12 @@ export function salesDay(at: Date | string, timeZone: string, startsHour: number
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(shifted)
 }
 
-/** "3× Chicken wrap, 2× Exclusive sandwich": what an offline sale was made of, for lists. */
-export function itemsSummary(items: Array<{ name: string; quantity: number }>): string {
-  return items.map((i) => `${i.quantity}× ${i.name}`).join(", ")
+/** "3× Chicken wrap, 2× Granola (500 g)": what an offline sale was made of, for lists. */
+export function itemsSummary(items: Array<{ name: string; quantity: number; options?: Array<{ name: string }> }>): string {
+  return items
+    .map((i) => {
+      const opts = i.options?.length ? ` (${i.options.map((o) => o.name).join(", ")})` : ""
+      return `${i.quantity}× ${i.name}${opts}`
+    })
+    .join(", ")
 }

@@ -9,7 +9,7 @@ import { SearchInput } from "@/components/shared/SearchInput"
 import { EmptyState, ErrorState } from "@/components/shared/States"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { DatePicker } from "@/components/ui/date-picker"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -67,14 +67,14 @@ export default function EmailLogPage() {
         </label>
         {period.preset === "custom" ? (
           <>
-            <label className="grid gap-1 text-xs font-medium text-muted-foreground">
-              From
-              <Input type="date" value={period.fromDate} max={period.toDate || today} onChange={(e) => setPeriod({ ...period, fromDate: e.target.value })} className="w-40 text-foreground" data-cy="email-from" />
-            </label>
-            <label className="grid gap-1 text-xs font-medium text-muted-foreground">
-              To (included)
-              <Input type="date" value={period.toDate} min={period.fromDate || undefined} max={today} onChange={(e) => setPeriod({ ...period, toDate: e.target.value })} className="w-40 text-foreground" data-cy="email-to" />
-            </label>
+            <div className="grid gap-1 text-xs font-medium text-muted-foreground">
+              <span>From</span>
+              <DatePicker value={period.fromDate} max={period.toDate || today} onChange={(fromDate) => setPeriod({ ...period, fromDate })} ariaLabel="From date" className="w-44 text-foreground" dataCy="email-from" />
+            </div>
+            <div className="grid gap-1 text-xs font-medium text-muted-foreground">
+              <span>To (included)</span>
+              <DatePicker value={period.toDate} min={period.fromDate || undefined} max={today} onChange={(toDate) => setPeriod({ ...period, toDate })} ariaLabel="To date" align="right" className="w-44 text-foreground" dataCy="email-to" />
+            </div>
           </>
         ) : null}
         <p className="pb-2 text-xs text-muted-foreground" data-cy="email-period-note">

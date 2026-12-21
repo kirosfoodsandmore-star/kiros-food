@@ -38,7 +38,13 @@ const entryFields = {
   items: z
     .array(
       z
-        .object({ itemId: uuid.optional(), name: z.string().trim().min(1).max(160).optional(), quantity: z.number().int().min(1).max(9999), unitPrice: money })
+        .object({
+          itemId: uuid.optional(),
+          name: z.string().trim().min(1).max(160).optional(),
+          quantity: z.number().int().min(1).max(9999),
+          unitPrice: money,
+          optionIds: z.array(uuid).max(50).optional(),
+        })
         .refine((l) => Boolean(l.itemId || l.name), "Choose an item or type its name")
     )
     .max(100, "At most 100 items on one sale")

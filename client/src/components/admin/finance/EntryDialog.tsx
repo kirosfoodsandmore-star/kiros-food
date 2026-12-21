@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { Money } from "@/components/shared/Money"
 import { Button } from "@/components/ui/button"
+import { DatePicker } from "@/components/ui/date-picker"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Field } from "@/components/ui/label"
@@ -22,6 +23,7 @@ import { cn } from "@/lib/utils"
 import type { FinanceEntry, FinanceKind, PartyLineInput, SaleItemInput } from "@/types/finance.types"
 import { ItemPicker } from "./ItemPicker"
 import { PartyPicker } from "./PartyPicker"
+import { computeItemPrice, firstMissingGroup, mapFromSavedOptions, SaleItemOptions, selectedIdsFromMap, type SelectedOptionsMap } from "./SaleItemOptions"
 
 const ALL_KINDS: FinanceKind[] = ["expense", "capital", "income", "withdrawal"]
 const NONE = "__none"
@@ -41,13 +43,15 @@ interface Line {
   amount: string
 }
 
-/** One item on a sale: quantity and price are kept as typed until saved. */
+/** One item on a sale: quantity, chosen options, and price are kept as typed until saved. */
 interface ItemLine {
   key: number
   itemId?: string
   name: string
   qty: string
   price: string
+  selectedOptions: SelectedOptionsMap
+  optionsOpen: boolean
 }
 
 interface Draft {
@@ -68,7 +72,7 @@ interface Draft {
 
 let nextKey = 1
 const blankLine = (): Line => ({ key: nextKey++, name: "", amount: "" })
-const blankItem = (): ItemLine => ({ key: nextKey++, name: "", qty: "1", price: "" })
+const blankItem = (): ItemLine => ({ key: nextKey++, name: "", qty: "1", price: "", selectedOptions: {}, optionsOpen: false })
 const qtyOf = (l: ItemLine) => Math.max(0, Number.parseInt(l.qty, 10) || 0)
 const lineTotal = (l: ItemLine) => qtyOf(l) * toMinor(l.price || "0")
 
@@ -88,7 +92,15 @@ function draftOf(entry: FinanceEntry | undefined, kind: FinanceKind, branchId: s
     paymentMethod: entry?.paymentMethod ?? NONE,
     lines,
     split: lines.length > 1,
-    items: (entry?.items ?? []).map((i) => ({ key: nextKey++, itemId: i.itemId ?? undefined, name: i.name, qty: String(i.quantity), price: toMajor(i.unitPrice) })),
+    items: (entry?.items ?? []).map((i) => ({
+      key: nextKey++,
+      itemId: i.itemId ?? undefined,
+      name: i.name,
+      qty: String(i.quantity),
+      price: toMajor(i.unitPrice),
+      selectedOptions: mapFromSavedOptions(i.options),
+      optionsOpen: false,
+    })),
     reference: entry?.reference ?? "",
     notes: entry?.notes ?? "",
   }
@@ -115,11 +127,15 @@ export function EntryDialog({ open, onOpenChange, entry, defaultKind = "expense"
   // A sales-only form starts on the usual sale category.
   const startCategory = kinds.length === 1 && kinds[0] === "income" ? (catalog.active.find((c) => c.kind === "income" && c.isSale)?.key ?? "") : ""
   const [d, setD] = useState<Draft>(() => draftOf(entry, defaultKind, firstBranch, startCategory))
+  const [showOptionErrors, setShowOptionErrors] = useState(false)
   // Fill the form only when the dialog opens: a background refetch (e.g. on returning to the tab) must never wipe
   // what's been typed.
   const wasOpen = useRef(false)
   useEffect(() => {
-    if (open && !wasOpen.current) setD(draftOf(entry, kinds.includes(defaultKind) ? defaultKind : kinds[0], firstBranch, startCategory))
+    if (open && !wasOpen.current) {
+      setD(draftOf(entry, kinds.includes(defaultKind) ? defaultKind : kinds[0], firstBranch, startCategory))
+      setShowOptionErrors(false)
+    }
     wasOpen.current = open
   }, [open, entry, defaultKind, kinds, firstBranch, startCategory])
   // Branches may arrive after the dialog opened.
@@ -143,6 +159,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultKind = "expense"
   // What was sold: offered for walk-in and catering sales. The total then comes from the items.
   const itemsEligible = d.kind === "income" && catalog.isSale(d.category)
   const { data: menu } = useSaleMenu(d.branchId === NONE ? undefined : d.branchId, open && itemsEligible)
+  const menuById = useMemo(() => new Map((menu ?? []).map((it) => [it.id, it])), [menu])
   const hasItems = itemsEligible && d.items.length > 0
   const itemsTotal = d.items.reduce((s, l) => s + lineTotal(l), 0)
   const total = hasItems ? itemsTotal : d.split ? splitTotal : toMinor(d.amount)
@@ -164,10 +181,29 @@ export function EntryDialog({ open, onOpenChange, entry, defaultKind = "expense"
       const filled = d.items.filter((l) => l.name.trim() || l.price.trim())
       for (const l of filled) {
         if (!l.name.trim()) return toast.error("Each item needs a name")
+        const menuItem = l.itemId ? menuById.get(l.itemId) : undefined
+        if (menuItem) {
+          const missing = firstMissingGroup(menuItem, l.selectedOptions)
+          if (missing) {
+            setShowOptionErrors(true)
+            setItem(l.key, { optionsOpen: true })
+            return toast.error(`Choose ${missing.name.toLowerCase()} for ${menuItem.name}`)
+          }
+        }
         if (qtyOf(l) < 1) return toast.error(`Enter how many ${l.name.trim()} were sold`)
         if (!l.price.trim()) return toast.error(`Enter the price of ${l.name.trim()}`)
       }
-      items = filled.map((l) => ({ ...(l.itemId ? { itemId: l.itemId } : {}), name: l.name.trim(), quantity: qtyOf(l), unitPrice: toMinor(l.price) }))
+      items = filled.map((l) => {
+        const menuItem = l.itemId ? menuById.get(l.itemId) : undefined
+        const optionIds = l.itemId ? selectedIdsFromMap(menuItem, l.selectedOptions) : []
+        return {
+          ...(l.itemId ? { itemId: l.itemId } : {}),
+          name: l.name.trim(),
+          quantity: qtyOf(l),
+          unitPrice: toMinor(l.price),
+          ...(optionIds.length ? { optionIds } : {}),
+        }
+      })
     }
     const amount = items.length ? items.reduce((s, l) => s + l.quantity * l.unitPrice, 0) : d.split ? splitTotal : toMinor(d.amount)
     let lines: PartyLineInput[]
@@ -253,29 +289,68 @@ export function EntryDialog({ open, onOpenChange, entry, defaultKind = "expense"
                 <p className="mb-1.5 text-sm font-medium">What was sold <span className="font-normal text-muted-foreground">(optional)</span></p>
                 {d.items.length === 0 ? <p className="mb-1.5 text-xs text-muted-foreground">Pick the menu items so you can see what's selling. The total then adds up by itself.</p> : null}
                 <div className="space-y-2">
-                  {d.items.map((l, i) => (
-                    <div key={l.key} className="space-y-2 rounded-lg border border-border p-2">
-                      <div className="flex items-start gap-2">
-                        <ItemPicker
-                          value={l.name}
-                          menu={menu ?? []}
-                          onType={(name, exact) => setItem(l.key, { name, itemId: exact?.id, ...(exact && !l.price ? { price: toMajor(exact.price) } : {}) })}
-                          onPick={(it) => setItem(l.key, { itemId: it.id, name: it.name, price: toMajor(it.price), qty: l.qty || "1" })}
-                          formatPrice={(k) => formatMoney(k, fmt)}
-                          placeholder={`Item ${i + 1}: start typing…`}
-                          ariaLabel={`Item ${i + 1}`}
-                          dataCy={`entry-item-${i}`}
-                          autoFocus={i === d.items.length - 1 && !l.name && d.items.length > 1}
-                        />
-                        <Button type="button" variant="ghost" size="icon" onClick={() => setD((s) => ({ ...s, items: s.items.filter((x) => x.key !== l.key) }))} aria-label={`Remove item ${i + 1}`}><X /></Button>
+                  {d.items.map((l, i) => {
+                    const menuItem = l.itemId ? menuById.get(l.itemId) : undefined
+                    const shouldOpenOptions = (it: typeof menuItem) => Boolean(it && it.optionGroups.length > 0 && (it.price === 0 || it.optionGroups.some((g) => g.required)))
+                    return (
+                      <div key={l.key} className="space-y-2 rounded-lg border border-border p-2">
+                        <div className="flex items-start gap-2">
+                          <ItemPicker
+                            value={l.name}
+                            menu={menu ?? []}
+                            onType={(name, exact) => {
+                              const changed = exact?.id !== l.itemId
+                              setItem(l.key, {
+                                name,
+                                itemId: exact?.id,
+                                ...(changed ? { selectedOptions: {}, optionsOpen: shouldOpenOptions(exact) } : {}),
+                                ...(exact && exact.price > 0 && (!l.price || changed) ? { price: toMajor(exact.price) } : {}),
+                              })
+                            }}
+                            onPick={(it) => {
+                              const openOpts = shouldOpenOptions(it)
+                              setItem(l.key, {
+                                itemId: it.id,
+                                name: it.name,
+                                price: it.price > 0 ? toMajor(it.price) : it.optionGroups.length > 0 ? "" : toMajor(it.price),
+                                qty: l.qty || "1",
+                                selectedOptions: {},
+                                optionsOpen: openOpts,
+                              })
+                            }}
+                            formatPrice={(k) => formatMoney(k, fmt)}
+                            placeholder={`Item ${i + 1}: start typing…`}
+                            ariaLabel={`Item ${i + 1}`}
+                            dataCy={`entry-item-${i}`}
+                            autoFocus={i === d.items.length - 1 && !l.name && d.items.length > 1}
+                          />
+                          <Button type="button" variant="ghost" size="icon" onClick={() => setD((s) => ({ ...s, items: s.items.filter((x) => x.key !== l.key) }))} aria-label={`Remove item ${i + 1}`}><X /></Button>
+                        </div>
+                        {menuItem && menuItem.optionGroups.length > 0 ? (
+                          <SaleItemOptions
+                            item={menuItem}
+                            selected={l.selectedOptions}
+                            expanded={l.optionsOpen}
+                            onToggleExpanded={() => setItem(l.key, { optionsOpen: !l.optionsOpen })}
+                            onChange={(nextSelected) => {
+                              const computed = computeItemPrice(menuItem, nextSelected)
+                              setItem(l.key, {
+                                selectedOptions: nextSelected,
+                                price: computed > 0 ? toMajor(computed) : "",
+                              })
+                            }}
+                            fmt={fmt}
+                            showError={showOptionErrors}
+                          />
+                        ) : null}
+                        <div className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-2">
+                          <Input inputMode="numeric" value={l.qty} onChange={(e) => setItem(l.key, { qty: e.target.value.replace(/\D/g, "") })} placeholder="Qty" aria-label={`Quantity of item ${i + 1}`} className="text-center" data-cy={`entry-item-qty-${i}`} />
+                          <Input inputMode="decimal" value={l.price} onChange={(e) => setItem(l.key, { price: e.target.value })} placeholder="₦ each" aria-label={`Price each of item ${i + 1}`} data-cy={`entry-item-price-${i}`} />
+                          <span className="min-w-[5.5rem] text-right text-sm font-medium tabular-nums"><Money value={lineTotal(l)} fmt={fmt} /></span>
+                        </div>
                       </div>
-                      <div className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-2">
-                        <Input inputMode="numeric" value={l.qty} onChange={(e) => setItem(l.key, { qty: e.target.value.replace(/\D/g, "") })} placeholder="Qty" aria-label={`Quantity of item ${i + 1}`} className="text-center" data-cy={`entry-item-qty-${i}`} />
-                        <Input inputMode="decimal" value={l.price} onChange={(e) => setItem(l.key, { price: e.target.value })} placeholder="₦ each" aria-label={`Price each of item ${i + 1}`} data-cy={`entry-item-price-${i}`} />
-                        <span className="min-w-[5.5rem] text-right text-sm font-medium tabular-nums"><Money value={lineTotal(l)} fmt={fmt} /></span>
-                      </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
                 <Button type="button" variant="ghost" size="sm" className="mt-1 -ml-2" onClick={() => setD((s) => ({ ...s, items: [...s.items, blankItem()] }))} data-cy="entry-add-item">
                   <Plus /> {d.items.length ? "Add another item" : "Add what was sold"}
@@ -321,7 +396,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultKind = "expense"
               <Input value={d.title} onChange={(e) => set({ title: e.target.value })} placeholder={d.category ? catalog.label(d.category) : "What was it for?"} maxLength={160} data-cy="entry-title" />
             </Field>
             <Field label="Date" hint={backDated ? undefined : salesOnlyForm ? "Today, unless you're entering an earlier sale." : "Back-date freely: history from before the app counts."}>
-              <Input type="date" value={d.entryDate} max={format(new Date(), "yyyy-MM-dd")} onChange={(e) => set({ entryDate: e.target.value })} data-cy="entry-date" />
+              <DatePicker value={d.entryDate} max={format(new Date(), "yyyy-MM-dd")} onChange={(entryDate) => set({ entryDate })} ariaLabel="Date" dataCy="entry-date" />
               {backDated ? (
                 // A date a few days back usually means a slip (a mistyped day or month), and the entry then lands in another
                 // period: it won't show in today's totals or this month's analytics.

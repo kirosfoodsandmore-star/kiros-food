@@ -63,6 +63,14 @@ export interface FinanceEntry {
   items: SaleItemLine[]
 }
 
+export interface SaleItemOption {
+  optionId: string
+  groupId: string
+  groupName: string
+  name: string
+  priceDelta: number
+}
+
 export interface SaleItemLine {
   itemId: string | null
   name: string
@@ -70,6 +78,7 @@ export interface SaleItemLine {
   quantity: number
   /** Kobo each, as charged. */
   unitPrice: number
+  options?: SaleItemOption[]
 }
 
 /** A line as sent: a menu item by id (name is kept for items since removed from the menu), or a typed name. */
@@ -78,6 +87,23 @@ export interface SaleItemInput {
   name?: string
   quantity: number
   unitPrice: number
+  optionIds?: string[]
+}
+
+export interface SaleMenuOption {
+  id: string
+  name: string
+  priceDelta: number
+}
+
+export interface SaleMenuOptionGroup {
+  id: string
+  name: string
+  helpText: string | null
+  minSelect: number
+  maxSelect: number
+  required: boolean
+  options: SaleMenuOption[]
 }
 
 /** A menu item offered when recording a sale. */
@@ -85,8 +111,11 @@ export interface SaleMenuItem {
   id: string
   name: string
   price: number
+  fromPrice: number
+  hasPricedVariants: boolean
   category: string
   menu: string
+  optionGroups: SaleMenuOptionGroup[]
 }
 
 export interface BestSeller {

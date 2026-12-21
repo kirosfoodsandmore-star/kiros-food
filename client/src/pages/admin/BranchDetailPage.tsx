@@ -13,6 +13,7 @@ import { ErrorState } from "@/components/shared/States"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
+import { DatePicker } from "@/components/ui/date-picker"
 import { Input } from "@/components/ui/input"
 import { Field } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
@@ -256,7 +257,7 @@ export default function BranchDetailPage() {
             <CardContent className="space-y-3">
               {edit ? (
                 <div className="flex flex-wrap items-end gap-2">
-                  <Field label="Date"><Input type="date" value={closure.date} onChange={(e) => setClosure({ ...closure, date: e.target.value })} data-cy="closure-date" /></Field>
+                  <Field label="Date"><DatePicker value={closure.date} onChange={(date) => setClosure({ ...closure, date })} clearable ariaLabel="Closure date" className="w-44" dataCy="closure-date" /></Field>
                   <Field label="Reason"><Input value={closure.reason} onChange={(e) => setClosure({ ...closure, reason: e.target.value })} placeholder="Public holiday" data-cy="closure-reason" /></Field>
                   <Button disabled={!closure.date} loading={m.addClosure.isPending} onClick={() => m.addClosure.mutate({ id: branch.id, date: closure.date, reason: closure.reason || null }, { onSuccess: () => setClosure({ date: "", reason: "" }), onError: fail })} data-cy="closure-add">Add</Button>
                 </div>

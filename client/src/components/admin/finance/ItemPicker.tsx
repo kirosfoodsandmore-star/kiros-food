@@ -78,8 +78,22 @@ export function ItemPicker({ value, menu, onType, onPick, formatPrice, placehold
             >
               {o.item ? (
                 <>
-                  <span className="min-w-0"><span className="block truncate">{o.item.name}</span><span className="block truncate text-xs text-muted-foreground">{o.item.category}</span></span>
-                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatPrice(o.item.price)}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate">{o.item.name}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {o.item.category}
+                      {o.item.optionGroups.length > 0
+                        ? ` · ${o.item.optionGroups.length === 1 ? o.item.optionGroups[0].name : `${o.item.optionGroups.length} option groups`}`
+                        : ""}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                    {o.item.optionGroups.length > 0 && (o.item.price === 0 || o.item.hasPricedVariants)
+                      ? o.item.fromPrice > 0
+                        ? `From ${formatPrice(o.item.fromPrice)}`
+                        : "By options"
+                      : formatPrice(o.item.price)}
+                  </span>
                 </>
               ) : (
                 <span className="flex items-center gap-1.5 text-primary"><Plus className="size-3.5" />Add “{o.add}” (not on the menu)</span>
