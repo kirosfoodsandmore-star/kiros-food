@@ -30,8 +30,10 @@ export class RoleService {
     return (PERMISSIONS as readonly PermissionDefinition[]).map((p) => ({ code: p.code, category: p.category, label: p.label, ownerOnlyDefault: Boolean(p.ownerOnlyDefault) }));
   }
 
-  list(actor: Actor): Promise<RoleDTO[]> {
-    return this.roles.list(actor.organizationId);
+  async list(actor: Actor): Promise<RoleDTO[]> {
+    const all = await this.roles.list(actor.organizationId);
+    if (hasWildcard(actor)) return all;
+    return all.filter((r) => !r.isLocked && r.key !== OWNER_ROLE_KEY && !r.permissions.includes(WILDCARD));
   }
 
   /** Called when a restaurant is created. Returns role ids by key. */

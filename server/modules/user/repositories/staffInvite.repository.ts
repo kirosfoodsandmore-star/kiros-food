@@ -1,4 +1,6 @@
 import { db, type Tx } from "../../../infrastructure/database/transaction";
+import { WILDCARD } from "../../access/catalog/permissions.catalog";
+import { OWNER_ROLE_KEY } from "../../access/catalog/roles.catalog";
 import type { StaffInviteDTO } from "../dto/user.dto";
 import { StaffInviteEntity, type StaffInvite } from "../entities/staffInvite.entity";
 
@@ -17,7 +19,13 @@ export class StaffInviteRepository {
     return repo.save(repo.create({ ...data, acceptedAt: null, revokedAt: null }));
   }
 
-  async list(organizationId: string): Promise<StaffInviteDTO[]> {
+  async list(organizationId: string, excludeOwners = false): Promise<StaffInviteDTO[]> {
+    if (excludeOwners) {
+      return db().query(
+        `${SELECT} WHERE i.organization_id = $1 AND r.key <> $2 AND NOT ($3 = ANY(r.permissions)) ORDER BY i.created_at DESC LIMIT 200`,
+        [organizationId, OWNER_ROLE_KEY, WILDCARD]
+      );
+    }
     return db().query(`${SELECT} WHERE i.organization_id = $1 ORDER BY i.created_at DESC LIMIT 200`, [organizationId]);
   }
 

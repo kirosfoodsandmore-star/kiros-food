@@ -1,6 +1,8 @@
 import { likePattern, SqlParams } from "../../../infrastructure/database/sql";
 import { db, type Tx } from "../../../infrastructure/database/transaction";
 import { fromWindowedRows, getOffset, type PagedRows } from "../../../shared/pagination/paginate";
+import { WILDCARD } from "../../access/catalog/permissions.catalog";
+import { OWNER_ROLE_KEY } from "../../access/catalog/roles.catalog";
 import type { ActorRow, CredentialRow, StaffDTO } from "../dto/user.dto";
 import { UserEntity, type User } from "../entities/user.entity";
 
@@ -19,6 +21,8 @@ export interface StaffListFilter {
   branchId?: string;
   /** The caller's own branches (null = every branch): only staff working in at least one of them are listed. */
   scopeBranchIds?: string[] | null;
+  /** Hide Owner accounts from non-owners (e.g. Branch managers viewing staff). */
+  excludeOwners?: boolean;
   isActive?: boolean;
 }
 
@@ -63,6 +67,7 @@ export class UserRepository {
     if (f.roleId) where.push(`u.role_id = ${p.add(f.roleId)}`);
     if (f.branchId) where.push(`(u.all_branches = true OR ${p.add(f.branchId)} = ANY(u.branch_ids))`);
     if (f.scopeBranchIds) where.push(`(u.all_branches = true OR u.branch_ids && ${p.add(f.scopeBranchIds)}::uuid[])`);
+    if (f.excludeOwners) where.push(`(r.key <> ${p.add(OWNER_ROLE_KEY)} AND NOT (${p.add(WILDCARD)} = ANY(r.permissions)))`);
     if (f.isActive !== undefined) where.push(`u.is_active = ${p.add(f.isActive)}`);
     const rows = await db().query(
       `SELECT x.*, COUNT(*) OVER() AS "__total" FROM (${SELECT_STAFF} WHERE ${where.join(" AND ")}) x

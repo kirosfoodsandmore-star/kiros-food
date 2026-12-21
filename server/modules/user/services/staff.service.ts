@@ -34,19 +34,24 @@ export class StaffService {
   ) {}
 
   list(actor: Actor, query: ListStaffQuery) {
-    return this.users.list(actor.organizationId, { ...query, scopeBranchIds: branchScope(actor) });
+    return this.users.list(actor.organizationId, {
+      ...query,
+      scopeBranchIds: branchScope(actor),
+      excludeOwners: !hasWildcard(actor),
+    });
   }
 
   async get(actor: Actor, id: string): Promise<StaffDTO> {
     const user = await this.users.findById(actor.organizationId, id);
     if (!user) throw AppError.notFound("Staff member not found");
+    if (!hasWildcard(actor) && user.roleKey === OWNER_ROLE_KEY) throw AppError.notFound("Staff member not found");
     const scope = branchScope(actor);
     if (scope && !user.allBranches && !user.branchIds.some((b) => scope.includes(b))) throw AppError.notFound("Staff member not found");
     return user;
   }
 
   listInvites(actor: Actor): Promise<StaffInviteDTO[]> {
-    return this.invites.list(actor.organizationId);
+    return this.invites.list(actor.organizationId, !hasWildcard(actor));
   }
 
   /** A role may only be handed out by someone who holds every permission in it. */
@@ -94,6 +99,10 @@ export class StaffService {
   async resendInvite(actor: Actor, id: string): Promise<void> {
     const invite = await this.invites.findById(actor.organizationId, id);
     if (!invite || invite.acceptedAt || invite.revokedAt) throw AppError.notFound("Pending invitation not found");
+    if (!hasWildcard(actor)) {
+      const role = await this.roles.findById(actor.organizationId, invite.roleId);
+      if (role && (role.key === OWNER_ROLE_KEY || role.permissions.includes(WILDCARD))) throw AppError.notFound("Pending invitation not found");
+    }
     const token = randomToken(32);
     await this.invites.update(id, { tokenHash: hashToken(token), expiresAt: new Date(Date.now() + env.inviteTtlHours * 3_600_000) });
     domainEvents.emit("staff.invited", { organizationId: actor.organizationId, inviteId: id, token });
@@ -102,6 +111,10 @@ export class StaffService {
   async revokeInvite(actor: Actor, id: string): Promise<void> {
     const invite = await this.invites.findById(actor.organizationId, id);
     if (!invite || invite.acceptedAt) throw AppError.notFound("Pending invitation not found");
+    if (!hasWildcard(actor)) {
+      const role = await this.roles.findById(actor.organizationId, invite.roleId);
+      if (role && (role.key === OWNER_ROLE_KEY || role.permissions.includes(WILDCARD))) throw AppError.notFound("Pending invitation not found");
+    }
     await this.invites.update(id, { revokedAt: new Date() });
     await this.audit.log(actor, { action: "revoke", entityType: "staff_invite", entityId: id, summary: `Revoked the invitation for ${invite.email}` });
   }
