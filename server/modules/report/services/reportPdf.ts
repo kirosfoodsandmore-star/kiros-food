@@ -1,5 +1,7 @@
 // Executive PDF report generator (Daily, Weekly, Monthly, or Custom) built with PDFKit and bundled DejaVu Sans
 // Unicode fonts (so ₦ and mathematical symbols render crisply on any OS / Linux container).
+import fs from "node:fs";
+import path from "node:path";
 import PDFDocument from "pdfkit";
 import { formatMoney } from "../../../shared/utils/money";
 import type { ReportPeriod } from "../validators/report.schema";
@@ -10,6 +12,31 @@ export const PDF_MIME = "application/pdf";
 const FONT_REGULAR = require.resolve("dejavu-fonts-ttf/ttf/DejaVuSans.ttf");
 const FONT_BOLD = require.resolve("dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf");
 const FONT_ITALIC = require.resolve("dejavu-fonts-ttf/ttf/DejaVuSans-Oblique.ttf");
+
+let cachedBundledLogo: Buffer | null | undefined;
+function loadBundledLogo(): Buffer | null {
+  if (cachedBundledLogo !== undefined) return cachedBundledLogo;
+  const candidates = [
+    path.resolve(__dirname, "../../../assets/app-icon-512.png"),
+    path.resolve(process.cwd(), "assets/app-icon-512.png"),
+    path.resolve(process.cwd(), "../client/public/app-icon-512.png"),
+  ];
+  for (const p of candidates) {
+    try {
+      if (fs.existsSync(p)) {
+        const buf = fs.readFileSync(p);
+        if (isSupportedImage(buf)) {
+          cachedBundledLogo = buf;
+          return buf;
+        }
+      }
+    } catch {
+      // try next path
+    }
+  }
+  cachedBundledLogo = null;
+  return null;
+}
 
 // Palette — refined executive emerald + slate + warm amber accent for counter sales.
 const C = {
@@ -182,7 +209,9 @@ function truncateText(text: string, maxChars: number): string {
 
 /** Generate the full branded PDF report as a Buffer. */
 export async function buildExecutiveReportPdf(input: ExecutivePdfInput): Promise<Buffer> {
-  const logoBuf = await fetchLogoBuffer(input.restaurant.logoUrl);
+  const bundledLogo = loadBundledLogo();
+  const logoBuf = bundledLogo ?? (await fetchLogoBuffer(input.restaurant.logoUrl));
+  const isBundledBadge = Boolean(bundledLogo);
 
   return new Promise<Buffer>((resolve, reject) => {
     const doc = new PDFDocument({
@@ -240,11 +269,15 @@ export async function buildExecutiveReportPdf(input: ExecutivePdfInput): Promise
     doc.rect(0, 0, PAGE_W, 6).fill(C.brand);
 
     const headerY = 22;
-    const logoSize = 48;
+    const logoSize = 54;
     if (logoBuf) {
       try {
-        doc.roundedRect(M, headerY, logoSize, logoSize, 8).fillAndStroke(C.white, C.border);
-        doc.image(logoBuf, M + 4, headerY + 4, { fit: [logoSize - 8, logoSize - 8], align: "center", valign: "center" });
+        if (isBundledBadge) {
+          doc.image(logoBuf, M, headerY - 2, { fit: [logoSize, logoSize], align: "center", valign: "center" });
+        } else {
+          doc.roundedRect(M, headerY, logoSize, logoSize, 8).fillAndStroke(C.white, C.border);
+          doc.image(logoBuf, M + 4, headerY + 4, { fit: [logoSize - 8, logoSize - 8], align: "center", valign: "center" });
+        }
       } catch {
         drawMonogram(doc, M, headerY, logoSize, input.restaurant.name);
       }
