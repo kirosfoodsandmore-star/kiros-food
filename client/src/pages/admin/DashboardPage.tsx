@@ -1,11 +1,14 @@
-import type { ReactNode } from "react"
+import { FileText } from "lucide-react"
+import { useState, type ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { BranchSelect } from "@/components/admin/BranchSelect"
+import { ReportPdfDialog } from "@/components/admin/ReportPdfDialog"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { Money } from "@/components/shared/Money"
 import { PageLoader } from "@/components/shared/PageLoader"
 import { ErrorState } from "@/components/shared/States"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useAuth } from "@/contexts/AuthContext"
 import { useDashboard } from "@/hooks/useAdminMisc"
@@ -18,6 +21,7 @@ export default function DashboardPage() {
   const fmt = useAdminCurrency()
   const { can } = useAuth()
   const [branchId, setBranchId] = useAdminBranch()
+  const [pdfOpen, setPdfOpen] = useState(false)
   const { data, isLoading, error, refetch } = useDashboard(branchId || undefined)
   if (isLoading) return <PageLoader />
   if (error || !data) return <ErrorState message={`Dashboard could not be loaded.${error instanceof Error && error.message ? ` ${error.message}` : ""}`} onRetry={() => void refetch()} />
@@ -34,7 +38,20 @@ export default function DashboardPage() {
   const tileCols = tiles.length >= 5 ? "lg:grid-cols-5" : tiles.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-2"
   return (
     <div data-cy="dashboard-page">
-      <PageHeader title="Dashboard" description={`${data.date} · ${data.timezone}`} actions={<BranchSelect value={branchId} onChange={setBranchId} allowAll />} />
+      <PageHeader
+        title="Dashboard"
+        description={`${data.date} · ${data.timezone}`}
+        actions={
+          <>
+            <BranchSelect value={branchId} onChange={setBranchId} allowAll />
+            {can("reports.export") ? (
+              <Button variant="outline" onClick={() => setPdfOpen(true)} data-cy="dashboard-pdf-open">
+                <FileText /> PDF Report
+              </Button>
+            ) : null}
+          </>
+        }
+      />
       <div className={`grid grid-cols-2 gap-3 ${tileCols}`} data-cy="dashboard-tiles">
         {tiles.map((t) => (
           <Card key={t.label}><CardContent className="p-4 sm:p-5"><p className="text-sm text-muted-foreground">{t.label}</p><p className="mt-1 truncate font-display text-xl font-semibold sm:text-2xl">{t.value}</p>{t.note ? <p className="mt-0.5 text-xs text-muted-foreground">{t.note}</p> : null}</CardContent></Card>
@@ -91,6 +108,7 @@ export default function DashboardPage() {
           <p>Pickup <span className="block font-display text-xl font-semibold">{data.last30Days.pickupOrders}</span></p>
         </CardContent>
       </Card>
+      <ReportPdfDialog open={pdfOpen} onOpenChange={setPdfOpen} defaultPeriod="daily" defaultBranchId={branchId} />
     </div>
   )
 }

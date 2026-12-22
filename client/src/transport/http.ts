@@ -145,6 +145,21 @@ export async function downloadFile(path: string, filename: string, params?: Reco
   URL.revokeObjectURL(url)
 }
 
+/** Fetch an authenticated binary (e.g. PDF) and open it in a new browser tab for preview / printing. */
+export async function previewFile(path: string, filename: string, params?: Record<string, unknown>): Promise<void> {
+  const res = await http.request<Blob>({ method: "GET", url: path, params, responseType: "blob", timeout: 60_000 })
+  const url = URL.createObjectURL(res.data)
+  const win = window.open(url, "_blank", "noopener,noreferrer")
+  if (!win) {
+    const a = document.createElement("a")
+    a.href = url
+    a.download = filename
+    a.click()
+  }
+  // Keep the blob URL alive briefly so the new tab finishes loading it.
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
 /** Turn a failed envelope into a thrown ApiError (used by hooks). */
 export function unwrap<T>(res: ApiResponse<T>): T {
   if (!res.success) throw new ApiError(res.message, res.statusCode, res.errors, res.data)

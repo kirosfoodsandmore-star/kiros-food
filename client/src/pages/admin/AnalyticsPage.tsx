@@ -1,10 +1,11 @@
 // Business analytics: storefront sales and the books together. History and trends over any range (or since the
 // start), compared with the period before, plus restaurant KPIs, cash, payback, busy times and plain-language insights.
 import { differenceInCalendarDays, format, parseISO } from "date-fns"
-import { ArrowDown, CircleCheck, Info, Lightbulb, OctagonAlert, Plus, TriangleAlert } from "lucide-react"
+import { ArrowDown, CircleCheck, FileText, Info, Lightbulb, OctagonAlert, Plus, TriangleAlert } from "lucide-react"
 import { useMemo, useState, type ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { BranchSelect } from "@/components/admin/BranchSelect"
+import { ReportPdfDialog } from "@/components/admin/ReportPdfDialog"
 import { ChartCard, ColumnChart, compactNumber, Heatmap, Legend, TrendChart, type Series } from "@/components/charts/Charts"
 import { StatTile } from "@/components/charts/StatTile"
 import { PageHeader } from "@/components/layout/PageHeader"
@@ -47,6 +48,7 @@ export default function AnalyticsPage() {
   const [preset, setPreset] = usePersistedState<Preset>("kiros.analytics.preset", "90d")
   const [custom, setCustom] = useState({ from: "", to: "" })
   const [gran, setGran] = useState<"auto" | Granularity>("auto")
+  const [pdfOpen, setPdfOpen] = useState(false)
   const params = { ...presetRange(preset, custom), branchId: branchId || undefined, granularity: gran === "auto" ? undefined : gran }
   const { data, isLoading, error, refetch, isFetching } = useFinanceAnalytics(params)
   const { data: branches } = useBranches()
@@ -64,6 +66,9 @@ export default function AnalyticsPage() {
               <SelectTrigger className="w-full sm:w-32" aria-label="Group by"><SelectValue /></SelectTrigger>
               <SelectContent><SelectItem value="auto">Auto</SelectItem><SelectItem value="day">Daily</SelectItem><SelectItem value="week">Weekly</SelectItem><SelectItem value="month">Monthly</SelectItem></SelectContent>
             </Select>
+            {can("reports.export") ? (
+              <Button onClick={() => setPdfOpen(true)} data-cy="analytics-pdf-open"><FileText /> PDF Report</Button>
+            ) : null}
           </>
         }
       />
@@ -76,6 +81,7 @@ export default function AnalyticsPage() {
         {isFetching && data ? <span className="text-xs text-muted-foreground">Updating…</span> : null}
       </div>
       {isLoading ? <PageLoader /> : error || !data ? <ErrorState message={`Analytics could not be loaded.${error instanceof Error ? ` ${error.message}` : ""}`} onRetry={() => void refetch()} /> : <Body data={data} money={money} fmt={fmt} canManage={can("finance.manage")} branchName={branchName} onShowAll={() => setBranchId("")} />}
+      <ReportPdfDialog open={pdfOpen} onOpenChange={setPdfOpen} defaultPeriod="monthly" defaultBranchId={branchId} defaultIncludeFinance />
     </div>
   )
 }

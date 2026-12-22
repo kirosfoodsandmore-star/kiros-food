@@ -2,10 +2,11 @@
 // comparison, a stacked chart over time, a few highlights, and a breakdown by day, branch, menu, item or option, with
 // an Excel download. A source switch narrows everything to online orders or counter sales.
 import { differenceInCalendarDays, format, parseISO } from "date-fns"
-import { CalendarCheck, CalendarDays, FileSpreadsheet, Gauge, Trophy } from "lucide-react"
+import { CalendarCheck, CalendarDays, FileSpreadsheet, FileText, Gauge, Trophy } from "lucide-react"
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { toast } from "sonner"
 import { BranchSelect } from "@/components/admin/BranchSelect"
+import { ReportPdfDialog, type ReportPeriod } from "@/components/admin/ReportPdfDialog"
 import { ChartCard, ColumnChart, type Series } from "@/components/charts/Charts"
 import { StatTile } from "@/components/charts/StatTile"
 import { PageHeader } from "@/components/layout/PageHeader"
@@ -49,7 +50,10 @@ export default function ReportsPage() {
   const [groupBy, setGroupBy] = useState<Grouping>("day")
   const [source, setSource] = usePersistedState<SalesSource>("kiros.reports.source", "all")
   const [page, setPage] = useState(1)
+  const [pdfOpen, setPdfOpen] = useState(false)
   useEffect(() => setPage(1), [groupBy, source, preset, branchId, custom.from, custom.to])
+
+  const defaultPdfPeriod: ReportPeriod = preset === "today" ? "daily" : preset === "7d" ? "weekly" : preset === "month" || preset === "lastmonth" || preset === "30d" ? "monthly" : "custom"
 
   const base = { ...salesPresetRange(preset, custom), branchId: branchId || undefined }
   // The chart, tiles and highlights always read the daily figures; the breakdown below reads the chosen grouping.
@@ -68,7 +72,10 @@ export default function ReportsPage() {
           <>
             <BranchSelect value={branchId} onChange={setBranchId} allowAll className="w-full sm:w-44" />
             {can("reports.export") ? (
-              <Button variant="outline" onClick={() => ReportEndpoints.exportSales({ ...base, groupBy }, `sales-by-${groupBy}.xlsx`).catch(() => toast.error("Download failed"))} data-cy="report-export"><FileSpreadsheet /> Excel</Button>
+              <>
+                <Button variant="outline" onClick={() => ReportEndpoints.exportSales({ ...base, groupBy }, `sales-by-${groupBy}.xlsx`).catch(() => toast.error("Download failed"))} data-cy="report-export"><FileSpreadsheet /> Excel</Button>
+                <Button onClick={() => setPdfOpen(true)} data-cy="report-pdf-open"><FileText /> PDF Report</Button>
+              </>
             ) : null}
           </>
         }
@@ -91,6 +98,7 @@ export default function ReportsPage() {
       ) : (
         <Body daily={d} table={table.data} tableLoading={table.isLoading} groupBy={groupBy} setGroupBy={setGroupBy} source={source} page={page} setPage={setPage} branchName={branchName} />
       )}
+      <ReportPdfDialog open={pdfOpen} onOpenChange={setPdfOpen} defaultPeriod={defaultPdfPeriod} defaultBranchId={branchId} />
     </div>
   )
 }

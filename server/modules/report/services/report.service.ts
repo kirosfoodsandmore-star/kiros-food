@@ -1,17 +1,20 @@
 // Sales reports grouped by day, branch, menu, item or option: online orders and counter sales (walk-in, catering) together,
 // with the previous equal period for comparison, and CSV / Excel export.
-import { assertPermission } from "../../../shared/access/can";
+import { assertPermission, can } from "../../../shared/access/can";
 import { branchScope } from "../../../shared/access/scope";
 import { FileResult } from "../../../shared/http/handler";
 import type { Actor } from "../../../shared/types/actor";
 import { toCsv } from "../../../shared/utils/csv";
-import { formatDateTime, resolveRange } from "../../../shared/utils/dates";
+import { addDays, formatDateTime, resolveRange, todayIn } from "../../../shared/utils/dates";
+import { EXPENSE_GROUP_LABELS } from "../../finance/catalog/finance.catalog";
 import { previousRange } from "../../finance/domain/analytics";
+import { FinanceAnalyticsService } from "../../finance/services/financeAnalytics.service";
 import { BranchService } from "../../branch/services/branch.service";
 import { OrganizationRepository } from "../../organization/repositories/organization.repository";
 import { CounterSalesRepository, type CounterRow, type CounterScope, type CounterTotals } from "../repositories/counterSales.repository";
 import { ReportRepository, type SalesRow, type SalesScope, type SalesTotals } from "../repositories/report.repository";
-import type { SalesReportQuery } from "../validators/report.schema";
+import type { PdfReportQuery, ReportPeriod, SalesReportQuery } from "../validators/report.schema";
+import { buildExecutiveReportPdf, PDF_MIME, type PdfFinanceSummary, type PdfPaymentRow } from "./reportPdf";
 import { salesReportWorkbook, XLSX_MIME } from "./salesReportExport";
 
 /** One group (a day, a branch, an item…) with the online and counter figures side by side. Money is kobo. */
@@ -156,6 +159,180 @@ export class ReportService {
       return new FileResult(`sales-by-${q.groupBy}-${scope.from}-to-${scope.to}.csv`, "text/csv; charset=utf-8", csv);
     }
     return { groupBy: q.groupBy, from: scope.from, to: scope.to, timezone: scope.timezone, previous, totals, rows };
+  }
+
+  /** Executive branded PDF report for a Daily, Weekly, Monthly, or Custom period. */
+  async pdf(actor: Actor, q: PdfReportQuery): Promise<FileResult> {
+    assertPermission(actor, "reports.export");
+    const org = await this.organizations.findById(actor.organizationId);
+    const timezone = org?.timezone ?? "Africa/Lagos";
+    const today = todayIn(timezone);
+
+    let from = q.from;
+    let to = q.to;
+    if (!from && !to) {
+      if (q.period === "daily") {
+        from = today;
+        to = today;
+      } else if (q.period === "weekly") {
+        from = addDays(today, -6);
+        to = today;
+      } else if (q.period === "monthly") {
+        from = `${today.slice(0, 7)}-01`;
+        to = today;
+      } else {
+        from = addDays(today, -29);
+        to = today;
+      }
+    }
+    const range = resolveRange(timezone, from, to);
+    const scope: SalesScope = {
+      organizationId: actor.organizationId,
+      branchIds: branchScope(actor, q.branchId),
+      from: range.from,
+      to: range.to,
+      timezone,
+    };
+    const cs = this.counterScope(scope);
+    const prev = previousRange(scope.from, scope.to);
+    const wantFinance = q.includeFinance !== false && can(actor, "finance.view");
+
+    const [
+      totals,
+      previousTotals,
+      days,
+      items,
+      branchesRows,
+      menusRows,
+      hours,
+      onlinePay,
+      counterPay,
+      branchList,
+      financeRaw,
+    ] = await Promise.all([
+      this.totalsFor(scope),
+      this.totalsFor({ ...scope, ...prev }),
+      this.rowsFor("day", scope),
+      this.rowsFor("item", scope),
+      this.rowsFor("branch", scope),
+      this.rowsFor("menu", scope),
+      scope.from === scope.to ? this.repo.byHour(scope) : Promise.resolve([]),
+      this.repo.byPaymentMethod(scope),
+      this.counter.byPaymentMethod(cs),
+      this.branches.list(actor),
+      wantFinance
+        ? FinanceAnalyticsService.Instance.analytics(actor, { from: scope.from, to: scope.to, branchId: q.branchId }).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    const ONLINE_PAY_LABELS: Record<string, string> = { paystack: "Online · Paystack", transfer: "Online · Bank Transfer", card: "Online · Card", other: "Online · Other" };
+    const COUNTER_PAY_LABELS: Record<string, string> = { cash: "Counter · Cash", pos: "Counter · POS", transfer: "Counter · Bank Transfer", card: "Counter · Card", cheque: "Counter · Cheque", other: "Counter · Other", unspecified: "Counter · Unspecified" };
+
+    const payments: PdfPaymentRow[] = [
+      ...onlinePay.map((r) => ({ label: ONLINE_PAY_LABELS[r.method] ?? `Online · ${r.method}`, channel: "Online" as const, count: r.orders, revenue: r.revenue })),
+      ...counterPay.map((r) => ({ label: COUNTER_PAY_LABELS[r.method] ?? `Counter · ${r.method}`, channel: "Counter" as const, count: r.sales, revenue: r.revenue })),
+    ].sort((a, b) => b.revenue - a.revenue);
+
+    const onlineSummary = {
+      subtotal: days.reduce((s, d) => s + d.subtotal, 0),
+      deliveryFees: days.reduce((s, d) => s + d.deliveryFees, 0),
+      discounts: days.reduce((s, d) => s + d.discounts, 0),
+    };
+
+    const finance: PdfFinanceSummary | null = financeRaw
+      ? {
+          revenue: financeRaw.totals.revenue,
+          costOfSales: financeRaw.totals.costOfSales,
+          grossProfit: financeRaw.totals.grossProfit,
+          grossMargin: financeRaw.totals.grossMargin,
+          operating: financeRaw.totals.operating,
+          operatingProfit: financeRaw.totals.operatingProfit,
+          operatingMargin: financeRaw.totals.operatingMargin,
+          capex: financeRaw.totals.capex,
+          netCashFlow: financeRaw.totals.netCashFlow,
+          cashPosition: financeRaw.lifetime.cashPosition,
+          foodCostRatio: financeRaw.totals.foodCostRatio,
+          labourRatio: financeRaw.totals.labourRatio,
+          primeCostRatio: financeRaw.totals.primeCostRatio,
+          expenses: financeRaw.expenseByCategory.map((e) => ({
+            label: e.label,
+            groupLabel: EXPENSE_GROUP_LABELS[e.group] ?? e.group,
+            amount: e.amount,
+            share: e.share,
+          })),
+          insights: financeRaw.insights,
+        }
+      : null;
+
+    const branchLabel = q.branchId
+      ? (branchList.find((b) => b.id === q.branchId)?.name ?? "Selected branch")
+      : scope.branchIds
+        ? branchList.filter((b) => scope.branchIds!.includes(b.id)).map((b) => b.name).join(", ") || "Assigned branches"
+        : "All branches";
+
+    const periodTitleMap: Record<ReportPeriod, string> = {
+      daily: "Daily Report",
+      weekly: "Weekly Report",
+      monthly: "Monthly Report",
+      custom: "Performance Report",
+    };
+
+    const fmtDate = (ymd: string) => {
+      const [y, m, d] = ymd.split("-").map(Number);
+      return new Date(Date.UTC(y, (m || 1) - 1, d || 1)).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+    };
+    const fmtMonth = (ymd: string) => {
+      const [y, m] = ymd.split("-").map(Number);
+      return new Date(Date.UTC(y, (m || 1) - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+    };
+
+    const periodLabel =
+      scope.from === scope.to
+        ? fmtDate(scope.from)
+        : q.period === "monthly" && scope.from.slice(0, 7) === scope.to.slice(0, 7)
+          ? `${fmtMonth(scope.from)} (${fmtDate(scope.from)} – ${fmtDate(scope.to)})`
+          : `${fmtDate(scope.from)} – ${fmtDate(scope.to)}`;
+
+    const comparisonLabel = prev.from === prev.to ? fmtDate(prev.from) : `${fmtDate(prev.from)} – ${fmtDate(prev.to)}`;
+
+    const body = await buildExecutiveReportPdf({
+      period: q.period,
+      periodTitle: periodTitleMap[q.period],
+      periodLabel,
+      comparisonLabel,
+      from: scope.from,
+      to: scope.to,
+      timezone,
+      generatedAt: formatDateTime(new Date(), timezone),
+      generatedBy: actor.name,
+      note: q.note ?? null,
+      restaurant: {
+        name: org?.name ?? "Restaurant",
+        legalName: org?.legalName ?? null,
+        address: org?.address ?? null,
+        phone: org?.phone ?? null,
+        email: org?.email ?? null,
+        logoUrl: org?.logoUrl ?? null,
+        currencySymbol: org?.currencySymbol ?? "₦",
+        currencyDecimals: org?.currencyDecimals ?? 0,
+      },
+      branchLabel,
+      totals,
+      previous: previousTotals,
+      days,
+      hours,
+      items,
+      branches: branchesRows,
+      menus: menusRows,
+      payments,
+      onlineSummary,
+      finance,
+    });
+
+    const slug = (org?.slug ?? "report").replace(/[^a-z0-9-]+/gi, "-");
+    const datePart = scope.from === scope.to ? scope.from : q.period === "monthly" && scope.from.slice(0, 7) === scope.to.slice(0, 7) ? scope.from.slice(0, 7) : `${scope.from}-to-${scope.to}`;
+    const filename = `${slug}-${q.period}-report-${datePart}.pdf`;
+    return new FileResult(filename, PDF_MIME, body, q.disposition === "inline");
   }
 
   private async rowsFor(groupBy: SalesReportQuery["groupBy"], scope: SalesScope): Promise<SalesReportRow[]> {

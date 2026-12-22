@@ -1,5 +1,5 @@
 // Admin portal API: /api/v1/admin/* and /api/v1/platform/*.
-import { downloadFile, uploadFiles, uploadWithFields, wrapCall } from "@/transport/http"
+import { downloadFile, previewFile, uploadFiles, uploadWithFields, wrapCall } from "@/transport/http"
 import type {
   AuditLog,
   BankAccount,
@@ -184,6 +184,8 @@ export const ChatEndpoints = {
 export const ReportEndpoints = {
   sales: (params: Body) => wrapCall<SalesReport>("GET", `${A}/reports/sales`, params),
   exportSales: (params: Body, filename: string) => downloadFile(`${A}/reports/sales`, filename, { ...params, format: "xlsx" }),
+  downloadPdf: (params: Body, filename: string) => downloadFile(`${A}/reports/pdf`, filename, { ...params, disposition: "attachment" }),
+  previewPdf: (params: Body, filename: string) => previewFile(`${A}/reports/pdf`, filename, { ...params, disposition: "inline" }),
   dashboard: (branchId?: string) => wrapCall<Dashboard>("GET", `${A}/dashboard`, branchId ? { branchId } : undefined),
   audit: (params: Body) => wrapCall<AuditLog[]>("GET", `${A}/audit-logs`, params),
 }

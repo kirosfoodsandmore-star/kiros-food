@@ -130,4 +130,23 @@ export class CounterSalesRepository {
     );
     return [...listed, ...(await this.unlisted(s))];
   }
+
+  /** Counter sales grouped by payment method (cash, pos, transfer, card, etc.). */
+  async byPaymentMethod(s: CounterScope): Promise<Array<{ method: string; sales: number; revenue: number }>> {
+    const p = new SqlParams();
+    const where = [
+      `e.organization_id = ${p.add(s.organizationId)}`,
+      `e.deleted_at IS NULL`,
+      `e.kind = 'income'`,
+      `e.category IN (SELECT c.key FROM finance_categories c WHERE c.organization_id = e.organization_id AND c.is_sale)`,
+      `e.entry_date BETWEEN ${p.add(s.from)}::date AND ${p.add(s.to)}::date`,
+    ];
+    if (s.branchIds) where.push(`e.branch_id = ANY(${p.add(s.branchIds)}::uuid[])`);
+    const rows: Array<{ method: string; sales: number; revenue: number }> = await db().query(
+      `SELECT COALESCE(NULLIF(e.payment_method, ''), 'unspecified') AS method, COUNT(*)::int AS sales, COALESCE(SUM(e.amount), 0) AS revenue
+       FROM finance_entries e WHERE ${where.join(" AND ")} GROUP BY 1 ORDER BY revenue DESC`,
+      p.values
+    );
+    return rows.map((r) => ({ method: r.method, sales: Number(r.sales), revenue: Number(r.revenue) }));
+  }
 }

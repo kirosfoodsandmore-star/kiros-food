@@ -138,4 +138,28 @@ export class ReportRepository {
     );
     return Object.fromEntries(rows.map((r) => [r.status, Number(r.n)]));
   }
+
+  /** Paid online orders grouped by payment method (paystack, transfer, etc.). */
+  async byPaymentMethod(s: SalesScope): Promise<Array<{ method: string; orders: number; revenue: number }>> {
+    const params: unknown[] = [];
+    const where = this.scopeSql(s, params);
+    const rows: Array<{ method: string; orders: number; revenue: number }> = await db().query(
+      `SELECT COALESCE(NULLIF(o.payment_method, ''), 'other') AS method, COUNT(*)::int AS orders, COALESCE(SUM(o.total), 0) AS revenue
+       FROM orders o WHERE ${where} GROUP BY 1 ORDER BY revenue DESC`,
+      params
+    );
+    return rows.map((r) => ({ method: r.method, orders: Number(r.orders), revenue: Number(r.revenue) }));
+  }
+
+  /** Paid online orders grouped by local hour (0-23) for daily reports. */
+  async byHour(s: SalesScope): Promise<Array<{ hour: number; orders: number; revenue: number }>> {
+    const params: unknown[] = [];
+    const where = this.scopeSql(s, params);
+    const rows: Array<{ hour: number; orders: number; revenue: number }> = await db().query(
+      `SELECT EXTRACT(HOUR FROM (o.created_at AT TIME ZONE $4))::int AS hour, COUNT(*)::int AS orders, COALESCE(SUM(o.total), 0) AS revenue
+       FROM orders o WHERE ${where} GROUP BY 1 ORDER BY 1`,
+      params
+    );
+    return rows.map((r) => ({ hour: Number(r.hour), orders: Number(r.orders), revenue: Number(r.revenue) }));
+  }
 }
