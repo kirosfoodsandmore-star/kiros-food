@@ -51,7 +51,13 @@ export class OrderController {
   static transferClaim = handle("Thanks — we will confirm your transfer shortly", (req) => {
     const { params, body } = input(req, transferClaimSchema);
     const file = optionalFile(req);
-    return PaymentService.Instance.claimTransfer(customerOf(req), params.id, file ? { buffer: file.buffer, mimetype: file.mimetype } : null, body.note ?? null);
+    return PaymentService.Instance.claimTransfer(
+      customerOf(req),
+      params.id,
+      file ? { buffer: file.buffer, mimetype: file.mimetype } : null,
+      body.note ?? null,
+      body.bankAccountId ?? null
+    );
   });
 
   // ── Admin ──────────────────────────────────────────────────────────────────

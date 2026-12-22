@@ -12,6 +12,7 @@ import { formatDateTime, todayIn } from "../../../shared/utils/dates";
 import { AuditService } from "../../audit/services/audit.service";
 import { BranchService } from "../../branch/services/branch.service";
 import { OrganizationRepository } from "../../organization/repositories/organization.repository";
+import { PaymentSettingsRepository } from "../../payment/repositories/paymentSettings.repository";
 import { EXPENSE_GROUP_LABELS, FINANCE_KIND_LABELS, FINANCE_PAYMENT_METHODS } from "../catalog/finance.catalog";
 import type { Catalog } from "../domain/catalog";
 import type { FinanceKind } from "../catalog/finance.catalog";
@@ -59,7 +60,8 @@ export class FinanceService {
     private readonly branches = BranchService.Instance,
     private readonly parties = PartyRepository.Instance,
     private readonly saleItems = SaleItemRepository.Instance,
-    private readonly categoryService = CategoryService.Instance
+    private readonly categoryService = CategoryService.Instance,
+    private readonly paymentSettings = PaymentSettingsRepository.Instance
   ) {}
 
   /** Menu items to pick from when recording a sale: this restaurant's active items, limited to the menus a branch serves. */
@@ -155,13 +157,24 @@ export class FinanceService {
     await this.audit.log(actor, { action: "delete", entityType: "finance_party", entityId: id, summary: `Removed "${party.name}" from vendors & customers` });
   }
 
-  /** Everything the screens need to build their pickers: kinds, groups, payment methods and this restaurant's own categories. */
+  /** Everything the screens need to build their pickers: kinds, groups, payment methods, bank accounts and this restaurant's own categories. */
   async categories(actor: Actor) {
+    const [categories, accounts] = await Promise.all([
+      this.categoryService.list(actor),
+      this.paymentSettings.bankAccounts(actor.organizationId, true),
+    ]);
     return {
       kinds: Object.entries(FINANCE_KIND_LABELS).map(([key, label]) => ({ key, label })),
       groups: Object.entries(EXPENSE_GROUP_LABELS).map(([key, label]) => ({ key, label })),
       paymentMethods: FINANCE_PAYMENT_METHODS,
-      categories: await this.categoryService.list(actor),
+      bankAccounts: accounts.map((a) => ({
+        id: a.id,
+        branchId: a.branchId,
+        bankName: a.bankName,
+        accountName: a.accountName,
+        accountNumber: a.accountNumber,
+      })),
+      categories,
       /** Local hour the sales day rolls over; sales-only staff can change a sale until then (see domain/salesDay.ts). */
       salesDayStartsHour: SALES_DAY_STARTS_HOUR,
     };
@@ -228,7 +241,14 @@ export class FinanceService {
     if (date > todayIn(org?.timezone ?? "Africa/Lagos")) throw AppError.badRequest("Entries can't be dated in the future");
   }
 
-  private toNew(actor: Actor, b: EntryBody): NewEntry {
+  private async resolveBankAccount(organizationId: string, paymentMethod: string | null | undefined, bankAccountId: string | null | undefined): Promise<{ bankAccountId: string | null; bankAccountLabel: string | null }> {
+    if (paymentMethod !== "transfer" || !bankAccountId) return { bankAccountId: null, bankAccountLabel: null };
+    const acc = await this.paymentSettings.findBankAccount(organizationId, bankAccountId);
+    if (!acc) throw AppError.badRequest("That bank account no longer exists; choose another");
+    return { bankAccountId: acc.id, bankAccountLabel: `${acc.bankName} · ${acc.accountNumber}` };
+  }
+
+  private toNew(actor: Actor, b: EntryBody, bank: { bankAccountId: string | null; bankAccountLabel: string | null } = { bankAccountId: null, bankAccountLabel: null }): NewEntry {
     if (b.branchId) assertBranchAccess(actor, b.branchId);
     else if (branchScope(actor) !== null) throw AppError.forbidden("Only someone who works across every branch can record business-wide entries; choose a branch");
     return {
@@ -240,6 +260,8 @@ export class FinanceService {
       amount: b.amount,
       entryDate: b.entryDate,
       paymentMethod: b.paymentMethod ?? null,
+      bankAccountId: bank.bankAccountId,
+      bankAccountLabel: bank.bankAccountLabel,
       party: null,
       reference: b.reference ?? null,
       notes: b.notes ?? null,
@@ -331,10 +353,11 @@ export class FinanceService {
     await this.assertDate(actor, b.entryDate);
     const catalog = await this.categoryService.catalog(actor.organizationId);
     this.assertCategories(catalog, [b]);
+    const bank = await this.resolveBankAccount(actor.organizationId, b.paymentMethod, b.bankAccountId);
     const entry = await inTransaction(async (tx) => {
       const [resolved] = await this.resolveParties(actor, [b], tx);
       const [itemLines] = await this.resolveItems(actor, [b], tx);
-      const saved = await this.repo.create({ ...this.toNew(actor, b), party: joinNames(resolved?.names ?? []) }, tx);
+      const saved = await this.repo.create({ ...this.toNew(actor, b, bank), party: joinNames(resolved?.names ?? []) }, tx);
       if (resolved?.lines.length) await this.parties.replaceLines(saved.id, resolved.lines, tx);
       if (itemLines?.lines.length) await this.saleItems.replaceLines(saved.id, itemLines.lines, tx);
       await this.audit.log(actor, { action: "create", entityType: "finance_entry", entityId: saved.id, branchId: saved.branchId, summary: `Recorded ${FINANCE_KIND_LABELS[saved.kind].toLowerCase()} "${saved.title}" (${catalog.label(saved.category)}, ${saved.amount} kobo, ${saved.entryDate}${saved.party ? `, ${saved.party}` : ""})`, after: b }, tx);
@@ -379,7 +402,16 @@ export class FinanceService {
     if (b.branchId) assertBranchAccess(actor, b.branchId);
     if (b.entryDate) await this.assertDate(actor, b.entryDate);
     const amount = b.amount ?? entry.amount;
-    const { parties: _lines, party: _party, items: _items, ...fields } = b;
+    const nextPaymentMethod = b.paymentMethod !== undefined ? b.paymentMethod : entry.paymentMethod;
+    const bankPatch =
+      b.bankAccountId !== undefined || b.paymentMethod !== undefined
+        ? await this.resolveBankAccount(
+            actor.organizationId,
+            nextPaymentMethod,
+            b.bankAccountId !== undefined ? b.bankAccountId : entry.bankAccountId
+          )
+        : null;
+    const { parties: _lines, party: _party, items: _items, bankAccountId: _bankId, ...fields } = b;
     await inTransaction(async (tx) => {
       let [resolved] = await this.resolveParties(actor, [{ amount, parties: b.parties, party: b.party }], tx);
       if (!resolved && amount !== entry.amount) {
@@ -395,7 +427,7 @@ export class FinanceService {
         if (current.length && amount !== entry.amount) throw AppError.badRequest("This sale lists items: change the items to change the total");
         if (current.length && kind !== "income") throw AppError.badRequest("Remove the items first: only a sale (other income) can list items");
       }
-      await this.repo.update(actor.organizationId, id, { ...fields, kind, category, ...(resolved ? { party: joinNames(resolved.names) } : {}) }, tx);
+      await this.repo.update(actor.organizationId, id, { ...fields, kind, category, ...(bankPatch ?? {}), ...(resolved ? { party: joinNames(resolved.names) } : {}) }, tx);
       if (resolved) await this.parties.replaceLines(id, resolved.lines, tx);
       if (itemLines) await this.saleItems.replaceLines(id, itemLines.lines, tx);
       await this.audit.log(actor, { action: "update", entityType: "finance_entry", entityId: id, branchId: entry.branchId, summary: `Edited finance entry "${entry.title}"`, before: entry as unknown as Record<string, unknown>, after: b }, tx);

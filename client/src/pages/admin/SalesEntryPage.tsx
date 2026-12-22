@@ -106,7 +106,15 @@ export default function SalesEntryPage() {
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="font-medium break-words">{e.title}</p>
-                          <p className="text-xs text-muted-foreground break-words">{[e.title !== catalog.label(e.category) ? catalog.label(e.category) : null, e.branchId || manager ? branchName(e.branchId) : null].filter(Boolean).join(" · ")}</p>
+                          <p className="text-xs text-muted-foreground break-words">
+                            {[
+                              e.title !== catalog.label(e.category) ? catalog.label(e.category) : null,
+                              e.branchId || manager ? branchName(e.branchId) : null,
+                              e.bankAccountLabel ?? null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
                           {e.items.length ? <p className="mt-0.5 text-xs break-words" data-cy="entry-items-summary">{itemsSummary(e.items)}</p> : null}
                         </div>
                         <Money value={e.amount} fmt={fmt} className="shrink-0 font-semibold tabular-nums" />

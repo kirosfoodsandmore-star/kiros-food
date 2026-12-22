@@ -32,10 +32,19 @@ export interface CategoryInput {
   isSale?: boolean
 }
 
+export interface FinanceBankAccount {
+  id: string
+  branchId: string | null
+  bankName: string
+  accountName: string
+  accountNumber: string
+}
+
 export interface FinanceCatalog {
   kinds: Array<{ key: FinanceKind; label: string }>
   groups: Array<{ key: ExpenseGroup; label: string }>
   paymentMethods: string[]
+  bankAccounts?: FinanceBankAccount[]
   categories: FinanceCategory[]
   /** Local hour the sales day rolls over (6 = 6am). Sales-only staff can change a sale until then. */
   salesDayStartsHour: number
@@ -50,6 +59,8 @@ export interface FinanceEntry {
   amount: number
   entryDate: string
   paymentMethod: string | null
+  bankAccountId?: string | null
+  bankAccountLabel?: string | null
   party: string | null
   reference: string | null
   notes: string | null
@@ -160,6 +171,7 @@ export interface FinanceEntryInput {
   entryDate: string
   branchId?: string | null
   paymentMethod?: string | null
+  bankAccountId?: string | null
   party?: string | null
   parties?: PartyLineInput[]
   items?: SaleItemInput[]

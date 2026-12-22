@@ -49,6 +49,7 @@ export default function OrderDetailPage() {
   const [receipt, setReceipt] = useState<File | null>(null)
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null)
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(null)
+  const [selectedBankId, setSelectedBankId] = useState<string>("")
   const [cancelOpen, setCancelOpen] = useState(false)
   const [remaining, setRemaining] = useState<string | null>(null)
   const [allLines, setAllLines] = useState(false)
@@ -89,6 +90,7 @@ export default function OrderDetailPage() {
   if (error || !order) return <div className="py-8"><ErrorState message="Order not found." onRetry={() => void refetch()} /></div>
 
   const bank = methods?.bankAccounts ?? []
+  const effectiveBankId = selectedBankId || payment?.bankAccountId || (bank.length === 1 ? bank[0].id : "")
   const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success("Copied"))
   /** Checks a picked file; returns it when it can be sent. */
   const acceptReceipt = (file: File | undefined): File | null => {
@@ -100,8 +102,15 @@ export default function OrderDetailPage() {
     return file
   }
   const sendClaim = (file: File, done: string) => {
+    if (bank.length > 1 && !effectiveBankId) {
+      toast.error("Please select the bank account you transferred to")
+      return
+    }
     rememberPendingPurchase(order.id)
-    claimTransfer.mutate({ id: order.id, receipt: file }, { onSuccess: () => { setReceipt(null); toast.success(done) }, onError: (err) => toast.error(err.message) })
+    claimTransfer.mutate(
+      { id: order.id, receipt: file, bankAccountId: effectiveBankId || undefined },
+      { onSuccess: () => { setReceipt(null); toast.success(done) }, onError: (err) => toast.error(err.message) }
+    )
   }
   const enabledMethods = methods?.methods ?? [order.paymentMethod]
   const canPaystack = enabledMethods.includes("paystack")
@@ -158,16 +167,37 @@ export default function OrderDetailPage() {
                 {activeMethod === "transfer" ? (
                   <>
                     <p>Transfer exactly <Money value={order.total} fmt={fmt} className="font-semibold" /> and use <span className="font-semibold">{order.number}</span> as the reference.{remaining && remaining !== "expired" ? <> Time left: <span className="font-mono font-semibold">{remaining}</span></> : null}</p>
+                    {bank.length > 1 ? <p className="text-xs font-medium text-muted-foreground">Select the bank account you transferred to:</p> : null}
                     <div className={cn("grid gap-2", bank.length > 1 && "sm:grid-cols-2")}>
-                      {bank.map((b) => (
-                        <div key={b.id} className="flex items-center justify-between gap-2 rounded-lg bg-muted/60 py-2 pl-3 pr-1">
-                          <div className="min-w-0">
-                            <p className="truncate text-muted-foreground">{b.bankName} · {b.accountName}</p>
-                            <p className="font-mono text-lg font-semibold tracking-wide">{b.accountNumber}</p>
+                      {bank.map((b) => {
+                        const chosen = effectiveBankId === b.id
+                        return (
+                          <div
+                            key={b.id}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => setSelectedBankId(b.id)}
+                            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelectedBankId(b.id) } }}
+                            aria-pressed={chosen}
+                            className={cn(
+                              "flex cursor-pointer items-center justify-between gap-2 rounded-lg border py-2 pl-3 pr-1 transition-colors",
+                              chosen ? "border-primary bg-primary/5 ring-1 ring-primary/30" : "border-transparent bg-muted/60 hover:bg-muted"
+                            )}
+                            data-cy={`bank-account-${b.id}`}
+                          >
+                            <div className="min-w-0">
+                              <p className="flex items-center gap-1.5 truncate text-muted-foreground">
+                                {bank.length > 1 ? (
+                                  <span className={cn("inline-block size-3 shrink-0 rounded-full border", chosen ? "border-primary bg-primary" : "border-muted-foreground/50")} />
+                                ) : null}
+                                <span className="truncate">{b.bankName} · {b.accountName}</span>
+                              </p>
+                              <p className="font-mono text-lg font-semibold tracking-wide">{b.accountNumber}</p>
+                            </div>
+                            <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); setSelectedBankId(b.id); void copy(b.accountNumber) }} aria-label="Copy account number" data-cy="copy-account"><Copy /></Button>
                           </div>
-                          <Button variant="ghost" size="icon" onClick={() => copy(b.accountNumber)} aria-label="Copy account number" data-cy="copy-account"><Copy /></Button>
-                        </div>
-                      ))}
+                        )
+                      })}
                     </div>
                     {/* Step 2: attach the transfer receipt. Step 3 ("I have paid") stays locked until one is attached. */}
                     <input ref={fileRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const f = acceptReceipt(e.target.files?.[0]); if (f) setReceipt(f); e.target.value = "" }} data-cy="receipt-input" />
@@ -253,7 +283,9 @@ export default function OrderDetailPage() {
 
           {order.status === "awaiting_confirmation" ? (
             <div className="space-y-2">
-              <p className="rounded-lg bg-info/10 p-3 text-sm" data-cy="awaiting-confirmation">We're checking your transfer. The kitchen starts as soon as it is confirmed.</p>
+              <p className="rounded-lg bg-info/10 p-3 text-sm" data-cy="awaiting-confirmation">
+                We're checking your transfer{payment?.bankAccountLabel ? <> to <span className="font-medium">{payment.bankAccountLabel}</span></> : null}. The kitchen starts as soon as it is confirmed.
+              </p>
               {/* Forgot the receipt? It can still be added (or replaced) while we're checking. */}
               <input ref={lateFileRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const f = acceptReceipt(e.target.files?.[0]); if (f) sendClaim(f, payment?.proofUrl ? "Receipt replaced" : "Thanks, we've added your receipt"); e.target.value = "" }} data-cy="late-receipt-input" />
               {payment?.proofUrl ? (

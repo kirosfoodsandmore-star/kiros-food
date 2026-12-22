@@ -60,6 +60,7 @@ export async function buildEntriesWorkbook(input: ExportInput): Promise<Buffer> 
     { header: "Type", key: "kind", width: 14 },
     { header: "Group", key: "group", width: 18 },
     { header: "Recorded by", key: "by", width: 18 },
+    { header: "Bank account", key: "bankAccount", width: 26 },
   ];
   const linesOf = new Map<string, Array<{ name: string; amount: number }>>();
   for (const l of input.lines) linesOf.set(l.entryId, [...(linesOf.get(l.entryId) ?? []), l]);
@@ -84,10 +85,11 @@ export async function buildEntriesWorkbook(input: ExportInput): Promise<Buffer> 
       kind: FINANCE_KIND_LABELS[e.kind],
       group: cat?.group ? EXPENSE_GROUP_LABELS[cat.group] : "",
       by: e.createdByName ?? "",
+      bankAccount: e.bankAccountLabel ?? "",
     });
   }
   header(ws);
-  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: 12 } };
+  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: 13 } };
 
   // ── Items sold: one row per item on an offline sale ────────────────────
   if (input.items.length) {

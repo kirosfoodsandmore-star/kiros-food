@@ -42,7 +42,7 @@ export default function PaymentsPage() {
       <div className="mt-4">
         {isLoading ? <PageLoader /> : !data || data.length === 0 ? <EmptyState title="Nothing waiting" description="Transfer claims appear here as soon as a customer taps “I have paid”." /> : (
           <Table>
-            <TableHeader><TableRow><TableHead>Order</TableHead><TableHead>Branch</TableHead><TableHead>Customer</TableHead><TableHead>Amount</TableHead><TableHead>Claimed</TableHead><TableHead>Time left</TableHead><TableHead>Receipt</TableHead><TableHead /></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Order</TableHead><TableHead>Branch</TableHead><TableHead>Customer</TableHead><TableHead>Amount</TableHead><TableHead>Account</TableHead><TableHead>Claimed</TableHead><TableHead>Time left</TableHead><TableHead>Receipt</TableHead><TableHead /></TableRow></TableHeader>
             <TableBody>
               {data.map((p) => (
                 <TableRow key={p.id} data-cy={`payment-row-${p.id}`}>
@@ -50,6 +50,7 @@ export default function PaymentsPage() {
                   <TableCell>{p.branchName}</TableCell>
                   <TableCell>{p.customerName ?? "—"}<span className="block text-xs text-muted-foreground">{p.customerPhone}</span></TableCell>
                   <TableCell><Money value={p.amount} fmt={fmt} className="font-medium" /></TableCell>
+                  <TableCell className="text-sm text-muted-foreground">{p.bankAccountLabel ?? "—"}</TableCell>
                   <TableCell className="text-muted-foreground">{p.claimedAt ? format(new Date(p.claimedAt), "d MMM, HH:mm") : "—"}</TableCell>
                   <TableCell className="text-muted-foreground">{p.expiresAt ? formatDistanceToNow(new Date(p.expiresAt), { addSuffix: true }) : "—"}</TableCell>
                   <TableCell>{p.proofUrl ? <a href={p.proofUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">View</a> : <span className="text-muted-foreground">None</span>}{p.claimNote ? <span className="block text-xs text-muted-foreground">{p.claimNote}</span> : null}</TableCell>

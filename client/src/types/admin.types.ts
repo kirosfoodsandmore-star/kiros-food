@@ -280,6 +280,8 @@ export interface PaymentQueueRow {
   proofUrl: string | null
   claimNote: string | null
   claimedAt: string | null
+  bankAccountId?: string | null
+  bankAccountLabel?: string | null
   expiresAt: string | null
   createdAt: string
 }

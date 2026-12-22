@@ -16,6 +16,10 @@ export interface FinanceEntry {
   /** YYYY-MM-DD, the day it happened (may be before the app existed). */
   entryDate: string;
   paymentMethod: string | null;
+  /** For bank transfers: which restaurant bank account received or sent the transfer. */
+  bankAccountId: string | null;
+  /** Snapshot label (e.g. "GTBank · 0123456789") kept even if the account is later edited or removed. */
+  bankAccountLabel: string | null;
   /** Vendor, payee, investor or lender. */
   party: string | null;
   reference: string | null;
@@ -41,6 +45,8 @@ export const FinanceEntryEntity = new EntitySchema<FinanceEntry>({
     amount: moneyColumn("amount"),
     entryDate: dateColumn("entry_date"),
     paymentMethod: varchar("payment_method", 12, true),
+    bankAccountId: uuidColumn("bank_account_id", true),
+    bankAccountLabel: varchar("bank_account_label", 160, true),
     party: varchar("party", 160, true),
     reference: varchar("reference", 80, true),
     notes: textColumn("notes"),

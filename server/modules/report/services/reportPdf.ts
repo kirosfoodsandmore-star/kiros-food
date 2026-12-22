@@ -471,7 +471,7 @@ export async function buildExecutiveReportPdf(input: ExecutivePdfInput): Promise
       const payTotal = payRows.reduce((s, r) => s + r.revenue, 0);
       for (const r of payRows) {
         const share = payTotal > 0 ? pctText(r.revenue / payTotal, 0) : "0%";
-        doc.font("Sans").fontSize(7.8).fillColor(C.ink).text(`${r.label} (${r.count})`, M + 10, py, { width: halfW - 92, lineBreak: false });
+        doc.font("Sans").fontSize(7.6).fillColor(C.ink).text(`${r.label} (${r.count})`, M + 10, py, { width: halfW - 94, lineBreak: false, ellipsis: true });
         doc.font("SansBold").fontSize(7.8).fillColor(C.ink).text(money(r.revenue), M + halfW - 84, py, { width: 54, align: "right", lineBreak: false });
         doc.font("Sans").fontSize(7.3).fillColor(C.muted).text(share, M + halfW - 28, py + 0.3, { width: 20, align: "right", lineBreak: false });
         py += 15.5;

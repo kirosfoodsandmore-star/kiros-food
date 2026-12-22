@@ -139,16 +139,24 @@ export class ReportRepository {
     return Object.fromEntries(rows.map((r) => [r.status, Number(r.n)]));
   }
 
-  /** Paid online orders grouped by payment method (paystack, transfer, etc.). */
-  async byPaymentMethod(s: SalesScope): Promise<Array<{ method: string; orders: number; revenue: number }>> {
+  /** Paid online orders grouped by payment method (and destination bank account for transfers). */
+  async byPaymentMethod(s: SalesScope): Promise<Array<{ method: string; bankAccountLabel: string | null; orders: number; revenue: number }>> {
     const params: unknown[] = [];
     const where = this.scopeSql(s, params);
-    const rows: Array<{ method: string; orders: number; revenue: number }> = await db().query(
-      `SELECT COALESCE(NULLIF(o.payment_method, ''), 'other') AS method, COUNT(*)::int AS orders, COALESCE(SUM(o.total), 0) AS revenue
-       FROM orders o WHERE ${where} GROUP BY 1 ORDER BY revenue DESC`,
+    const rows: Array<{ method: string; bankAccountLabel: string | null; orders: number; revenue: number }> = await db().query(
+      `SELECT COALESCE(NULLIF(o.payment_method, ''), 'other') AS method,
+              CASE WHEN o.payment_method = 'transfer' THEN lp.bank_account_label ELSE NULL END AS "bankAccountLabel",
+              COUNT(*)::int AS orders, COALESCE(SUM(o.total), 0) AS revenue
+       FROM orders o
+       LEFT JOIN LATERAL (
+         SELECT p.bank_account_label FROM payments p
+         WHERE p.order_id = o.id AND p.method = 'transfer' AND p.bank_account_label IS NOT NULL
+         ORDER BY p.paid_at DESC NULLS LAST, p.created_at DESC LIMIT 1
+       ) lp ON true
+       WHERE ${where} GROUP BY 1, 2 ORDER BY revenue DESC`,
       params
     );
-    return rows.map((r) => ({ method: r.method, orders: Number(r.orders), revenue: Number(r.revenue) }));
+    return rows.map((r) => ({ method: r.method, bankAccountLabel: r.bankAccountLabel ?? null, orders: Number(r.orders), revenue: Number(r.revenue) }));
   }
 
   /** Paid online orders grouped by local hour (0-23) for daily reports. */

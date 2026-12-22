@@ -101,7 +101,12 @@ export default function AdminOrderDetailPage() {
               <p><span className="text-muted-foreground">Name</span><br />{order.customerName ?? "—"}</p>
               <p><span className="text-muted-foreground">Phone</span><br />{order.customerPhone}</p>
               <p><span className="text-muted-foreground">Time</span><br />{order.scheduledFor ? format(new Date(order.scheduledFor), "EEE d MMM, HH:mm") : "As soon as possible"}</p>
-              <p><span className="text-muted-foreground">Payment</span><br />{order.paymentMethod} · {order.payment?.status ?? "—"}</p>
+              <p>
+                <span className="text-muted-foreground">Payment</span>
+                <br />
+                {order.paymentMethod} · {order.payment?.status ?? "—"}
+                {order.payment?.bankAccountLabel ? <span className="block text-xs text-muted-foreground">Account: {order.payment.bankAccountLabel}</span> : null}
+              </p>
               {order.deliveryAddress ? <p className="sm:col-span-2"><span className="text-muted-foreground">Deliver to</span><br />{order.deliveryAddress.line}{order.deliveryAddress.instructions ? ` — ${order.deliveryAddress.instructions}` : ""}</p> : null}
               {order.cancelReason ? <p className="text-destructive sm:col-span-2">Reason: {order.cancelReason}</p> : null}
             </CardContent>

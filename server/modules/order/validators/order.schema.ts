@@ -19,7 +19,13 @@ export const checkoutSchema = z.object({
 
 export const storeOrderIdSchema = z.object({ params: slugParam.extend({ id: uuid }) });
 export const storeOrdersSchema = z.object({ params: slugParam, query: z.object({ page: pageQuery.page, limit: pageQuery.limit }) });
-export const transferClaimSchema = z.object({ params: slugParam.extend({ id: uuid }), body: z.object({ note: optionalText(255) }) });
+export const transferClaimSchema = z.object({
+  params: slugParam.extend({ id: uuid }),
+  body: z.object({
+    note: optionalText(255),
+    bankAccountId: z.preprocess((v) => (v === "" ? undefined : v), uuid.optional().nullable()),
+  }),
+});
 export const storePaymentMethodsSchema = z.object({ params: slugParam.extend({ branchId: uuid }) });
 
 // ── Admin ────────────────────────────────────────────────────────────────────

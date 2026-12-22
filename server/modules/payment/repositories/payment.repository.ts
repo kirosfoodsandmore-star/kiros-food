@@ -16,6 +16,8 @@ export interface PaymentQueueRow {
   proofUrl: string | null;
   claimNote: string | null;
   claimedAt: Date | null;
+  bankAccountId: string | null;
+  bankAccountLabel: string | null;
   expiresAt: Date | null;
   createdAt: Date;
 }
@@ -58,7 +60,7 @@ export class PaymentRepository {
     const rows = await db().query(
       `SELECT COUNT(*) OVER() AS "__total", p.id, p.order_id AS "orderId", o.number AS "orderNumber", o.branch_id AS "branchId", b.name AS "branchName", o.customer_phone AS "customerPhone",
               o.customer_name AS "customerName", p.amount, p.reference, p.status, p.proof_url AS "proofUrl", p.claim_note AS "claimNote", p.claimed_at AS "claimedAt",
-              p.expires_at AS "expiresAt", p.created_at AS "createdAt"
+              p.bank_account_id AS "bankAccountId", p.bank_account_label AS "bankAccountLabel", p.expires_at AS "expiresAt", p.created_at AS "createdAt"
        FROM payments p JOIN orders o ON o.id = p.order_id JOIN branches b ON b.id = o.branch_id
        WHERE p.organization_id = $1 AND p.method = 'transfer' AND p.status = ANY($3::text[]) AND ($2::uuid[] IS NULL OR o.branch_id = ANY($2))
        ORDER BY p.claimed_at NULLS LAST, p.created_at, p.id LIMIT $4 OFFSET $5`,

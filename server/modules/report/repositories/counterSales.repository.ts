@@ -131,8 +131,8 @@ export class CounterSalesRepository {
     return [...listed, ...(await this.unlisted(s))];
   }
 
-  /** Counter sales grouped by payment method (cash, pos, transfer, card, etc.). */
-  async byPaymentMethod(s: CounterScope): Promise<Array<{ method: string; sales: number; revenue: number }>> {
+  /** Counter sales grouped by payment method (and destination bank account for transfers). */
+  async byPaymentMethod(s: CounterScope): Promise<Array<{ method: string; bankAccountLabel: string | null; sales: number; revenue: number }>> {
     const p = new SqlParams();
     const where = [
       `e.organization_id = ${p.add(s.organizationId)}`,
@@ -142,11 +142,13 @@ export class CounterSalesRepository {
       `e.entry_date BETWEEN ${p.add(s.from)}::date AND ${p.add(s.to)}::date`,
     ];
     if (s.branchIds) where.push(`e.branch_id = ANY(${p.add(s.branchIds)}::uuid[])`);
-    const rows: Array<{ method: string; sales: number; revenue: number }> = await db().query(
-      `SELECT COALESCE(NULLIF(e.payment_method, ''), 'unspecified') AS method, COUNT(*)::int AS sales, COALESCE(SUM(e.amount), 0) AS revenue
-       FROM finance_entries e WHERE ${where.join(" AND ")} GROUP BY 1 ORDER BY revenue DESC`,
+    const rows: Array<{ method: string; bankAccountLabel: string | null; sales: number; revenue: number }> = await db().query(
+      `SELECT COALESCE(NULLIF(e.payment_method, ''), 'unspecified') AS method,
+              CASE WHEN e.payment_method = 'transfer' THEN e.bank_account_label ELSE NULL END AS "bankAccountLabel",
+              COUNT(*)::int AS sales, COALESCE(SUM(e.amount), 0) AS revenue
+       FROM finance_entries e WHERE ${where.join(" AND ")} GROUP BY 1, 2 ORDER BY revenue DESC`,
       p.values
     );
-    return rows.map((r) => ({ method: r.method, sales: Number(r.sales), revenue: Number(r.revenue) }));
+    return rows.map((r) => ({ method: r.method, bankAccountLabel: r.bankAccountLabel ?? null, sales: Number(r.sales), revenue: Number(r.revenue) }));
   }
 }

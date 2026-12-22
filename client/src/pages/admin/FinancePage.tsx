@@ -193,6 +193,7 @@ export default function FinancePage() {
                     <Badge variant={KIND_BADGE[e.kind]}>{KIND_LABELS[e.kind]}</Badge>
                     <span>{catalog.label(e.category)}</span>
                     <span>· {branchName(e.branchId)}</span>
+                    {e.bankAccountLabel ? <span>· {e.bankAccountLabel}</span> : null}
                   </div>
                   {mayChange(e) ? (
                     <div className="flex shrink-0">
@@ -225,7 +226,10 @@ export default function FinancePage() {
                     </div>
                   </TableCell>
                   <TableCell className="hidden text-sm md:table-cell">{branchName(e.branchId)}</TableCell>
-                  <TableCell className="hidden text-sm text-muted-foreground lg:table-cell">{e.paymentMethod ? PAYMENT_METHOD_LABELS[e.paymentMethod] ?? e.paymentMethod : "—"}</TableCell>
+                  <TableCell className="hidden text-sm text-muted-foreground lg:table-cell">
+                    <span>{e.paymentMethod ? PAYMENT_METHOD_LABELS[e.paymentMethod] ?? e.paymentMethod : "—"}</span>
+                    {e.bankAccountLabel ? <span className="block text-xs">{e.bankAccountLabel}</span> : null}
+                  </TableCell>
                   <TableCell className="text-right whitespace-nowrap font-medium tabular-nums">
                     <span className="inline-flex items-center gap-1">
                       {KIND_SIGN[e.kind] > 0 ? <ArrowUpRight className="size-3.5 text-success" aria-label="Money in" /> : <ArrowDownRight className="size-3.5 text-destructive" aria-label="Money out" />}

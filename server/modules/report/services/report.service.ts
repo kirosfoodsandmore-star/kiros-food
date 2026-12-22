@@ -229,8 +229,18 @@ export class ReportService {
     const COUNTER_PAY_LABELS: Record<string, string> = { cash: "Counter · Cash", pos: "Counter · POS", transfer: "Counter · Bank Transfer", card: "Counter · Card", cheque: "Counter · Cheque", other: "Counter · Other", unspecified: "Counter · Unspecified" };
 
     const payments: PdfPaymentRow[] = [
-      ...onlinePay.map((r) => ({ label: ONLINE_PAY_LABELS[r.method] ?? `Online · ${r.method}`, channel: "Online" as const, count: r.orders, revenue: r.revenue })),
-      ...counterPay.map((r) => ({ label: COUNTER_PAY_LABELS[r.method] ?? `Counter · ${r.method}`, channel: "Counter" as const, count: r.sales, revenue: r.revenue })),
+      ...onlinePay.map((r) => ({
+        label: r.method === "transfer" && r.bankAccountLabel ? `Online · ${r.bankAccountLabel}` : (ONLINE_PAY_LABELS[r.method] ?? `Online · ${r.method}`),
+        channel: "Online" as const,
+        count: r.orders,
+        revenue: r.revenue,
+      })),
+      ...counterPay.map((r) => ({
+        label: r.method === "transfer" && r.bankAccountLabel ? `Counter · ${r.bankAccountLabel}` : (COUNTER_PAY_LABELS[r.method] ?? `Counter · ${r.method}`),
+        channel: "Counter" as const,
+        count: r.sales,
+        revenue: r.revenue,
+      })),
     ].sort((a, b) => b.revenue - a.revenue);
 
     const onlineSummary = {
@@ -329,9 +339,22 @@ export class ReportService {
       finance,
     });
 
-    const slug = (org?.slug ?? "report").replace(/[^a-z0-9-]+/gi, "-");
-    const datePart = scope.from === scope.to ? scope.from : q.period === "monthly" && scope.from.slice(0, 7) === scope.to.slice(0, 7) ? scope.from.slice(0, 7) : `${scope.from}-to-${scope.to}`;
-    const filename = `${slug}-${q.period}-report-${datePart}.pdf`;
+    // File name: Restaurant Name + Date + Time (in the restaurant's timezone), e.g. KIROS-Foods-2026-12-22-13-35.pdf
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(now);
+    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
+    const safeName = (org?.name ?? "Report").trim().replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "") || "Report";
+    const dateStamp = `${part("year")}-${part("month")}-${part("day")}`;
+    const timeStamp = `${part("hour")}-${part("minute")}`;
+    const filename = `${safeName}-${dateStamp}-${timeStamp}.pdf`;
     return new FileResult(filename, PDF_MIME, body, q.disposition === "inline");
   }
 

@@ -79,7 +79,8 @@ export const StoreEndpoints = {
   reorder: (slug: string, id: string) => wrapCall<Cart>("POST", `${base(slug)}/orders/${id}/reorder`),
   startPaystack: (slug: string, id: string) => wrapCall<{ authorizationUrl: string; accessCode?: string; reference: string }>("POST", `${base(slug)}/orders/${id}/payment/paystack`, undefined, { timeoutMs: 30_000 }),
   verifyPayment: (slug: string, id: string) => wrapCall<{ status: string; orderStatus: string }>("POST", `${base(slug)}/orders/${id}/payment/verify`, undefined, { timeoutMs: 30_000 }),
-  transferClaim: (slug: string, id: string, receipt: File | null, note?: string) => uploadWithFields<OrderDetail>(`${base(slug)}/orders/${id}/transfer-claim`, receipt, { note }, "receipt"),
+  transferClaim: (slug: string, id: string, receipt: File | null, note?: string, bankAccountId?: string) =>
+    uploadWithFields<OrderDetail>(`${base(slug)}/orders/${id}/transfer-claim`, receipt, { note, bankAccountId }, "receipt"),
 
   // Contact form
   contact: (slug: string, body: { name: string; email: string; phone?: string | null; message: string; website?: string }) => wrapCall<{ sent: true }>("POST", `${base(slug)}/contact`, body),

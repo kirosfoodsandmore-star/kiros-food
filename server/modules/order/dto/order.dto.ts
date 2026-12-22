@@ -34,6 +34,8 @@ export interface OrderPaymentDTO {
   authorizationUrl: string | null;
   proofUrl: string | null;
   claimedAt: Date | null;
+  bankAccountId: string | null;
+  bankAccountLabel: string | null;
   expiresAt: Date | null;
   paidAt: Date | null;
   rejectReason: string | null;

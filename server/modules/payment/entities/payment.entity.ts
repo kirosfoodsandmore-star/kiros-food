@@ -19,6 +19,10 @@ export interface Payment {
   proofPublicId: string | null;
   claimNote: string | null;
   claimedAt: Date | null;
+  /** Bank transfer: which restaurant bank account the customer transferred into. */
+  bankAccountId: string | null;
+  /** Snapshot label (e.g. "GTBank · 0123456789") kept even if the account is later edited or removed. */
+  bankAccountLabel: string | null;
   /** Bank transfer: pay-by deadline. Paystack: pending TTL. */
   expiresAt: Date | null;
   paidAt: Date | null;
@@ -54,6 +58,8 @@ export const PaymentEntity = new EntitySchema<Payment>({
     proofPublicId: varchar("proof_public_id", 255, true),
     claimNote: varchar("claim_note", 255, true),
     claimedAt: timestampColumn("claimed_at"),
+    bankAccountId: uuidColumn("bank_account_id", true),
+    bankAccountLabel: varchar("bank_account_label", 160, true),
     expiresAt: timestampColumn("expires_at"),
     paidAt: timestampColumn("paid_at"),
     confirmedById: uuidColumn("confirmed_by_id", true),

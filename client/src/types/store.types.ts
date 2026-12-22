@@ -291,6 +291,8 @@ export interface OrderPayment {
   authorizationUrl: string | null
   proofUrl: string | null
   claimedAt: string | null
+  bankAccountId?: string | null
+  bankAccountLabel?: string | null
   expiresAt: string | null
   paidAt: string | null
   rejectReason: string | null

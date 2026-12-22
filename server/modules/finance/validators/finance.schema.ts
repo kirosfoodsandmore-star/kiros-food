@@ -17,6 +17,8 @@ const entryFields = {
   entryDate: dateOnly,
   branchId: uuid.optional().nullable(),
   paymentMethod: z.enum(FINANCE_PAYMENT_METHODS).optional().nullable(),
+  /** For bank transfers: which restaurant bank account received or sent the transfer. */
+  bankAccountId: uuid.optional().nullable(),
   /** One name (older clients and imports): saved as a single line for the whole amount. */
   party: optionalText(160),
   /**

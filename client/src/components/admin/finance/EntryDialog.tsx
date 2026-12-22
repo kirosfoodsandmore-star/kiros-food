@@ -62,6 +62,7 @@ interface Draft {
   entryDate: string
   branchId: string
   paymentMethod: string
+  bankAccountId: string
   /** One line normally (its amount is the entry amount); several when split. */
   lines: Line[]
   split: boolean
@@ -90,6 +91,7 @@ function draftOf(entry: FinanceEntry | undefined, kind: FinanceKind, branchId: s
     entryDate: entry?.entryDate ?? format(new Date(), "yyyy-MM-dd"),
     branchId: entry ? (entry.branchId ?? NONE) : branchId,
     paymentMethod: entry?.paymentMethod ?? NONE,
+    bankAccountId: entry?.bankAccountId ?? NONE,
     lines,
     split: lines.length > 1,
     items: (entry?.items ?? []).map((i) => ({
@@ -149,6 +151,10 @@ export function EntryDialog({ open, onOpenChange, entry, defaultKind = "expense"
   // Hidden categories aren't offered, except the one an entry being edited already has.
   const cats = useMemo(() => (catalog.data?.categories ?? []).filter((c) => c.kind === d.kind && (c.isActive || c.key === d.category)), [catalog.data, d.kind, d.category])
   const groups = catalog.data?.groups ?? []
+  const bankAccounts = useMemo(
+    () => (catalog.data?.bankAccounts ?? []).filter((a) => !a.branchId || d.branchId === NONE || a.branchId === d.branchId),
+    [catalog.data?.bankAccounts, d.branchId]
+  )
   const words = PARTY_WORDS[d.kind]
   const busy = m.create.isPending || m.update.isPending
   // A date two or more days back is flagged (it is probably a slip), with a one-click way back to today.
@@ -221,6 +227,9 @@ export function EntryDialog({ open, onOpenChange, entry, defaultKind = "expense"
     }
     if (!(amount > 0)) return toast.error(items.length ? "The items come to zero: check the prices" : "Enter an amount above zero")
     if (!wholeBusinessAllowed && d.branchId === NONE) return toast.error("Choose your branch")
+    if (d.paymentMethod === "transfer" && d.kind === "income" && bankAccounts.length > 0 && d.bankAccountId === NONE) {
+      return toast.error("Choose which bank account received the transfer")
+    }
     const body = {
       kind: d.kind,
       category: d.category,
@@ -229,6 +238,7 @@ export function EntryDialog({ open, onOpenChange, entry, defaultKind = "expense"
       entryDate: d.entryDate,
       branchId: d.branchId === NONE ? null : d.branchId,
       paymentMethod: d.paymentMethod === NONE ? null : d.paymentMethod,
+      bankAccountId: d.paymentMethod === "transfer" && d.bankAccountId !== NONE ? d.bankAccountId : null,
       parties: lines,
       items,
       reference: d.reference.trim() || null,
@@ -416,7 +426,13 @@ export function EntryDialog({ open, onOpenChange, entry, defaultKind = "expense"
               </Select>
             </Field>
             <Field label="Paid by">
-              <Select value={d.paymentMethod} onValueChange={(v) => set({ paymentMethod: v })}>
+              <Select
+                value={d.paymentMethod}
+                onValueChange={(v) => {
+                  const autoBank = v === "transfer" && bankAccounts.length === 1 ? bankAccounts[0].id : v === "transfer" ? d.bankAccountId : NONE
+                  set({ paymentMethod: v, bankAccountId: autoBank })
+                }}
+              >
                 <SelectTrigger data-cy="entry-method"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NONE}>—</SelectItem>
@@ -424,6 +440,21 @@ export function EntryDialog({ open, onOpenChange, entry, defaultKind = "expense"
                 </SelectContent>
               </Select>
             </Field>
+            {d.paymentMethod === "transfer" && bankAccounts.length > 0 ? (
+              <Field label={d.kind === "income" ? "Transferred to account" : "Bank account (optional)"}>
+                <Select value={d.bankAccountId} onValueChange={(v) => set({ bankAccountId: v })}>
+                  <SelectTrigger data-cy="entry-bank-account"><SelectValue placeholder="Choose account" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>—</SelectItem>
+                    {bankAccounts.map((a) => (
+                      <SelectItem key={a.id} value={a.id}>
+                        {a.bankName} · {a.accountNumber} ({a.accountName})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            ) : null}
             <Field label="Reference / receipt no.">
               <Input value={d.reference} onChange={(e) => set({ reference: e.target.value })} maxLength={80} />
             </Field>

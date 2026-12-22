@@ -59,7 +59,8 @@ export function useOrderActions(slug: string) {
   const startPaystack = useMutation({ mutationFn: async (id: string) => unwrap(await StoreEndpoints.startPaystack(slug, id)), onSuccess: invalidate })
   const verifyPayment = useMutation({ mutationFn: async (id: string) => unwrap(await StoreEndpoints.verifyPayment(slug, id)), onSuccess: invalidate })
   const claimTransfer = useMutation({
-    mutationFn: async (vars: { id: string; receipt: File | null; note?: string }) => unwrap(await StoreEndpoints.transferClaim(slug, vars.id, vars.receipt, vars.note)),
+    mutationFn: async (vars: { id: string; receipt: File | null; note?: string; bankAccountId?: string }) =>
+      unwrap(await StoreEndpoints.transferClaim(slug, vars.id, vars.receipt, vars.note, vars.bankAccountId)),
     onSuccess: (order: OrderDetail) => {
       qc.setQueryData([STORE_KEY, slug, ORDERS_KEY, "detail", order.id], order)
       void invalidate()

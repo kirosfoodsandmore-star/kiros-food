@@ -97,6 +97,8 @@ export class OrderService {
             authorizationUrl: opts.staff ? null : payment.authorizationUrl,
             proofUrl: payment.proofUrl,
             claimedAt: payment.claimedAt,
+            bankAccountId: payment.bankAccountId ?? null,
+            bankAccountLabel: payment.bankAccountLabel ?? null,
             expiresAt: payment.expiresAt,
             paidAt: payment.paidAt,
             rejectReason: payment.rejectReason,

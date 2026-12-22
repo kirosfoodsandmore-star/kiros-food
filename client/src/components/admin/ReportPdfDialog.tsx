@@ -135,21 +135,16 @@ export function ReportPdfDialog({
     return `${format(parseISO(range.from), "d MMM yyyy")} – ${format(parseISO(range.to), "d MMM yyyy")} (${dayCount} days)`
   }, [range, dayCount])
 
-  const filename = useMemo(() => {
-    const slug = (session?.restaurant.slug ?? "report").replace(/[^a-z0-9-]+/gi, "-")
-    const datePart =
-      range.from === range.to
-        ? range.from
-        : period === "monthly" && range.from.slice(0, 7) === range.to.slice(0, 7)
-          ? range.from.slice(0, 7)
-          : `${range.from}-to-${range.to}`
-    return `${slug}-${period}-report-${datePart}.pdf`
-  }, [session?.restaurant.slug, period, range])
+  const makeFilename = () => {
+    const safeName = (session?.restaurant.name ?? "Report").trim().replace(/[^a-z0-9]+/gi, "-").replace(/^-+|-+$/g, "") || "Report"
+    return `${safeName}-${format(new Date(), "yyyy-MM-dd-HH-mm")}.pdf`
+  }
 
   const run = async (mode: "download" | "preview") => {
     if (!range.from || !range.to) return toast.error("Choose a valid date range")
     if (range.from > todayYmd) return toast.error("Cannot generate a report for a future date")
     setBusy(mode)
+    const filename = makeFilename()
     const params: Record<string, unknown> = {
       period,
       from: range.from,

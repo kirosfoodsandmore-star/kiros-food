@@ -112,10 +112,23 @@ export class PaymentService {
    * The first claim needs a receipt. While the order still awaits confirmation the customer can call this again to add
    * (or replace) the receipt, which keeps the original claim time and note.
    */
-  async claimTransfer(customer: CustomerActor, orderId: string, receipt: { buffer: Buffer; mimetype: string } | null, note: string | null) {
+  async claimTransfer(
+    customer: CustomerActor,
+    orderId: string,
+    receipt: { buffer: Buffer; mimetype: string } | null,
+    note: string | null,
+    bankAccountId?: string | null
+  ) {
     const order = await this.orders.findById(customer.organizationId, orderId);
     if (!order || order.customerId !== customer.id) throw AppError.notFound("Order not found");
     if (order.status !== "pending_payment" && order.status !== "awaiting_confirmation") throw AppError.conflict("This order is no longer awaiting payment");
+    const branchAccounts = await this.settings.bankAccountsForBranch(customer.organizationId, order.branchId);
+    const chosenBank =
+      (bankAccountId ? branchAccounts.find((a) => a.id === bankAccountId) : undefined) ??
+      (branchAccounts.length === 1 ? branchAccounts[0] : undefined);
+    if (bankAccountId && !chosenBank) throw AppError.badRequest("Please select one of the listed bank accounts");
+    const resolvedBankId = chosenBank?.id ?? null;
+    const resolvedBankLabel = chosenBank ? `${chosenBank.bankName} · ${chosenBank.accountNumber}` : null;
     let payment = await this.payments.latestForOrder(order.id);
     // Allow switching an unpaid Paystack order to bank transfer when the branch accepts bank transfers.
     if (!payment || payment.method !== "transfer") {
@@ -140,6 +153,8 @@ export class PaymentService {
         proofPublicId: null,
         claimNote: null,
         claimedAt: null,
+        bankAccountId: resolvedBankId,
+        bankAccountLabel: resolvedBankLabel,
         expiresAt,
         paidAt: null,
         confirmedById: null,
@@ -162,7 +177,13 @@ export class PaymentService {
       proof = { url: uploaded.url, publicId: uploaded.publicId };
     }
     // A repeat call (adding the receipt afterwards) keeps when the customer first said they paid, and the note they left.
-    await this.payments.update(payment.id, { status: "claimed", claimedAt: payment.claimedAt ?? new Date(), claimNote: note ?? payment.claimNote, ...(proof ? { proofUrl: proof.url, proofPublicId: proof.publicId } : {}) });
+    await this.payments.update(payment.id, {
+      status: "claimed",
+      claimedAt: payment.claimedAt ?? new Date(),
+      claimNote: note ?? payment.claimNote,
+      ...(resolvedBankId ? { bankAccountId: resolvedBankId, bankAccountLabel: resolvedBankLabel } : {}),
+      ...(proof ? { proofUrl: proof.url, proofPublicId: proof.publicId } : {}),
+    });
     if (order.status === "pending_payment") {
       // The transfer window still bounds how long the claim can sit unconfirmed (+24h grace, see scheduler).
       await this.orderService.transition(customer.organizationId, order.id, "awaiting_confirmation", { type: "customer", id: customer.id, name: customer.name }, note);
